@@ -139,7 +139,7 @@ for chart_id in [21, 22, 23, 24, 31, 32]:
     assert grouped['Value']['aggregations'] == ['diff']
     assert grouped['bill_item']['operation'] == 'groupby'
     assert panel['transformations'][3]['options']['valueField'] == 'Value (diff)'
-    assert panel['transformations'][4]['options']['renameByName'] == {'Time\\\\bill_item': 'Maand'}
+    assert panel['transformations'][4]['options']['renameByName'] == {'Time\\bill_item': 'Maand'}
     assert panel['transformations'][3]['options']['rowField'] == 'Time'
     assert panel['transformations'][3]['options']['columnField'] == 'bill_item'
     assert panel['type'] in ['barchart', 'table']
