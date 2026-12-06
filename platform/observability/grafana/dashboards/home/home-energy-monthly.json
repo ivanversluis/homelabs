@@ -1,7 +1,7 @@
 {
   "uid": "home-energy-monthly",
   "title": "Home Energy | Maandinzichten",
-  "description": "Lean calendar-month overview of measured energy, estimated costs and room/outdoor temperature. Six calendar months including the current partial month.",
+  "description": "Maandoverzicht met totalen: KPI's over de gekozen periode, totaalbalken per maand en somrij in tabellen.",
   "tags": [
     "home",
     "energy",
@@ -11,7 +11,7 @@
   ],
   "timezone": "Europe/Amsterdam",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 4,
   "editable": false,
   "graphTooltip": 1,
   "refresh": "15m",
@@ -31,7 +31,6 @@
       {
         "name": "shelly_device_id",
         "label": "Woonkamersensor (privé kiezen)",
-        "description": "Select the living-room sensor in the Controls menu. Unconfigured All option matches no device; bookmark the private dashboard URL to retain the selection. Never commit a device ID.",
         "type": "query",
         "datasource": {
           "type": "prometheus",
@@ -39,21 +38,21 @@
         },
         "query": "label_values(shelly_temperature_celsius, device_id)",
         "current": {
-          "text": "All",
-          "value": "$__all"
+          "text": "18b5a0",
+          "value": "18b5a0"
         },
         "multi": false,
-        "includeAll": true,
+        "includeAll": false,
         "refresh": 2,
         "sort": 1,
         "hide": 3,
-        "skipUrlSync": false,
-        "allValue": "__unconfigured_room__"
+        "options": [],
+        "description": "Woonkamer-Shelly (default 18b5a0). Andere sensor kiezen via Controls."
       },
       {
         "name": "gas_eur_m3",
         "label": "Gas (EUR/m3)",
-        "description": "Existing illustrative tariff default; verify privately against your contract. Not an invoice or historical tariff lookup.",
+        "description": "Illustratieve default; privé verifiëren.",
         "type": "textbox",
         "query": "1.59",
         "current": {
@@ -67,7 +66,7 @@
       {
         "name": "elec_t1_eur_kwh",
         "label": "Stroom T1 (EUR/kWh)",
-        "description": "Existing illustrative tariff default; verify privately against your contract. Not an invoice or historical tariff lookup.",
+        "description": "Illustratieve default; privé verifiëren.",
         "type": "textbox",
         "query": "0.2703",
         "current": {
@@ -81,7 +80,7 @@
       {
         "name": "elec_t2_eur_kwh",
         "label": "Stroom T2 (EUR/kWh)",
-        "description": "Existing illustrative tariff default; verify privately against your contract. Not an invoice or historical tariff lookup.",
+        "description": "Illustratieve default; privé verifiëren.",
         "type": "textbox",
         "query": "0.2703",
         "current": {
@@ -95,7 +94,7 @@
       {
         "name": "credit_t1_eur_kwh",
         "label": "Terugleververgoeding T1",
-        "description": "Existing illustrative tariff default; verify privately against your contract. Not an invoice or historical tariff lookup.",
+        "description": "Illustratieve default; privé verifiëren.",
         "type": "textbox",
         "query": "0.2703",
         "current": {
@@ -109,7 +108,7 @@
       {
         "name": "credit_t2_eur_kwh",
         "label": "Terugleververgoeding T2",
-        "description": "Existing illustrative tariff default; verify privately against your contract. Not an invoice or historical tariff lookup.",
+        "description": "Illustratieve default; privé verifiëren.",
         "type": "textbox",
         "query": "0.2703",
         "current": {
@@ -123,7 +122,7 @@
       {
         "name": "feedin_fee_eur_kwh",
         "label": "Terugleverkosten (EUR/kWh)",
-        "description": "Existing illustrative tariff default; verify privately against your contract. Not an invoice or historical tariff lookup.",
+        "description": "Illustratieve default; privé verifiëren.",
         "type": "textbox",
         "query": "0",
         "current": {
@@ -137,7 +136,7 @@
       {
         "name": "gas_fixed_eur_day",
         "label": "Gas vast (EUR/dag)",
-        "description": "Existing illustrative net daily rate. Verify contract privately; do not combine with separate fixed-cost components.",
+        "description": "Illustratieve default; privé verifiëren.",
         "type": "textbox",
         "query": "1.04",
         "current": {
@@ -151,7 +150,7 @@
       {
         "name": "elec_fixed_eur_day",
         "label": "Stroom vast netto (EUR/dag)",
-        "description": "Existing illustrative net daily rate. Verify contract privately; do not combine with separate fixed-cost components.",
+        "description": "Illustratieve default; privé verifiëren.",
         "type": "textbox",
         "query": "-0.13",
         "current": {
@@ -165,7 +164,6 @@
       {
         "name": "fixed_cost_detail",
         "label": "Vaste kosten uitsplitsen (0/1)",
-        "description": "0 = existing aggregate daily rates; 1 = use five separately entered supplier/network/tax amounts instead. Never add both.",
         "type": "custom",
         "query": "Samengevoegd : 0, Uitgesplitst : 1",
         "current": {
@@ -192,7 +190,7 @@
       {
         "name": "gas_supply_eur_day",
         "label": "Gas vast levering EUR/dag",
-        "description": "Optional detailed billing input; used only when fixed-cost detail is enabled. Enter verified values privately.",
+        "description": "Alleen bij uitgesplitst=1.",
         "type": "textbox",
         "query": "0",
         "current": {
@@ -206,7 +204,7 @@
       {
         "name": "gas_network_eur_day",
         "label": "Gas netbeheer EUR/dag",
-        "description": "Optional detailed billing input; used only when fixed-cost detail is enabled. Enter verified values privately.",
+        "description": "Alleen bij uitgesplitst=1.",
         "type": "textbox",
         "query": "0",
         "current": {
@@ -220,7 +218,7 @@
       {
         "name": "elec_supply_eur_day",
         "label": "Stroom vast levering EUR/dag",
-        "description": "Optional detailed billing input; used only when fixed-cost detail is enabled. Enter verified values privately.",
+        "description": "Alleen bij uitgesplitst=1.",
         "type": "textbox",
         "query": "0",
         "current": {
@@ -234,7 +232,7 @@
       {
         "name": "elec_network_eur_day",
         "label": "Stroom netbeheer EUR/dag",
-        "description": "Optional detailed billing input; used only when fixed-cost detail is enabled. Enter verified values privately.",
+        "description": "Alleen bij uitgesplitst=1.",
         "type": "textbox",
         "query": "0",
         "current": {
@@ -248,54 +246,12 @@
       {
         "name": "tax_reduction_eur_day",
         "label": "Vermindering belasting EUR/dag",
-        "description": "Optional detailed billing input; used only when fixed-cost detail is enabled. Enter verified values privately.",
+        "description": "Alleen bij uitgesplitst=1.",
         "type": "textbox",
         "query": "0",
         "current": {
           "text": "0",
           "value": "0"
-        },
-        "options": [],
-        "hide": 3,
-        "skipUrlSync": true
-      },
-      {
-        "name": "heating_reference_c",
-        "label": "Referentie binnentemperatuur C",
-        "description": "Algemene neutrale voorbeeldwaarde, voer de werkelijke instelling alleen privé in Grafana",
-        "type": "textbox",
-        "query": "20",
-        "current": {
-          "text": "20",
-          "value": "20"
-        },
-        "options": [],
-        "hide": 3,
-        "skipUrlSync": true
-      },
-      {
-        "name": "hotwater_m3_day",
-        "label": "Warmwater-gas m3/dag",
-        "description": "Hypothese uit zomerverbruik kalibreren",
-        "type": "textbox",
-        "query": "0.5",
-        "current": {
-          "text": "0.5",
-          "value": "0.5"
-        },
-        "options": [],
-        "hide": 3,
-        "skipUrlSync": true
-      },
-      {
-        "name": "setpoint_delta_c",
-        "label": "Temperatuurverandering C",
-        "description": "Wat-als scenario voor verwarming",
-        "type": "textbox",
-        "query": "0.5",
-        "current": {
-          "text": "0.5",
-          "value": "0.5"
         },
         "options": [],
         "hide": 3,
@@ -337,15 +293,15 @@
   ],
   "panels": [
     {
-      "id": 21,
-      "title": "Gas per maand (m³)",
-      "type": "barchart",
-      "description": "Hourly sampled calendar-month register difference. The first/current month can be partial; reconcile exact periods against the meter.",
+      "id": 1,
+      "type": "stat",
+      "title": "Gas totaal",
+      "description": "Totaal over de gekozen periode (tijdkiezer). Registerverschil begin→eind.",
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 12,
-        "h": 8
+        "w": 4,
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
@@ -354,12 +310,343 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "label_replace(sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])), \"bill_item\", \"Gas (m3)\", \"__name__\", \".*\")",
-          "legendFormat": "",
+          "expr": "(sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset $__range)))",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m3",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Woningverbruik totaal",
+      "description": "Totaal over de gekozen periode (tijdkiezer). Registerverschil begin→eind. Afname + PV − teruglevering.",
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) + (sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))))) - ((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range)) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range))) + (sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m] offset $__range)) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range)) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range))))))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwh",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Netafname totaal",
+      "description": "Totaal over de gekozen periode (tijdkiezer). Registerverschil begin→eind.",
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) - (sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range)) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range))))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwh",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "PV-opwek totaal",
+      "description": "Totaal over de gekozen periode (tijdkiezer). Registerverschil begin→eind.",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m] offset $__range)))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwh",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "yellow"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Teruglevering totaal",
+      "description": "Totaal over de gekozen periode (tijdkiezer). Registerverschil begin→eind.",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range)) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range))))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwh",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Kosten totaal (indicatief)",
+      "description": "Totaal over de gekozen periode (tijdkiezer). Registerverschil begin→eind. Illustratieve tarieven, geen factuur.",
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset $__range))) * ${gas_eur_m3}) + (${__range_s} / 86400) * (${gas_fixed_eur_day} * (1 - ${fixed_cost_detail}) + (${gas_supply_eur_day} + ${gas_network_eur_day}) * ${fixed_cost_detail})) + (((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) - sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range))) * ${elec_t1_eur_kwh} + (sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) - sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range))) * ${elec_t2_eur_kwh}) - ((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) - sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range))) * ${credit_t1_eur_kwh} + (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) - sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range))) * ${credit_t2_eur_kwh}) + ((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range)) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range)))) * ${feedin_fee_eur_kwh} + (${__range_s} / 86400) * (${elec_fixed_eur_day} * (1 - ${fixed_cost_detail}) + (${elec_supply_eur_day} + ${elec_network_eur_day} - ${tax_reduction_eur_day}) * ${fixed_cost_detail})))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 21,
+      "type": "barchart",
+      "title": "Gas per maand (m³)",
+      "description": "Kalendermaand-registerverschil; huidige maand is partieel.",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "maxDataPoints": 9500,
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace(sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])), \"bill_item\", \"Gas (m3)\", \"__name__\", \".*\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "",
           "format": "table",
           "instant": false,
           "range": true,
@@ -367,7 +654,6 @@
           "intervalFactor": 1
         }
       ],
-      "maxDataPoints": 9500,
       "transformations": [
         {
           "id": "merge",
@@ -440,21 +726,13 @@
         "defaults": {
           "unit": "m3",
           "decimals": 0,
-          "noValue": "—"
+          "noValue": "—",
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          }
         },
         "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Maand"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 100
-              }
-            ]
-          },
           {
             "matcher": {
               "id": "byName",
@@ -462,16 +740,11 @@
             },
             "properties": [
               {
-                "id": "unit",
-                "value": "m3"
-              },
-              {
-                "id": "decimals",
-                "value": 0
-              },
-              {
-                "id": "custom.width",
-                "value": 125
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
               }
             ]
           }
@@ -480,17 +753,20 @@
       "options": {
         "orientation": "vertical",
         "xField": "Maand",
-        "showValue": "never",
+        "showValue": "auto",
         "stacking": "none",
-        "groupWidth": 0.82,
-        "barWidth": 0.85,
-        "xTickLabelRotation": -25,
+        "groupWidth": 0.8,
+        "barWidth": 0.9,
+        "xTickLabelRotation": 0,
+        "text": {
+          "valueSize": 11
+        },
         "tooltip": {
           "mode": "multi",
           "sort": "none"
         },
         "legend": {
-          "showLegend": false,
+          "showLegend": true,
           "displayMode": "list",
           "placement": "bottom"
         }
@@ -498,28 +774,29 @@
     },
     {
       "id": 22,
-      "title": "Stroomverbruik per maand (kWh)",
-      "type": "timeseries",
-      "description": "Stacked positive bars: grid import + estimated directly used solar; negative bar: grid export. Line: total household consumption = import + production - export. Assumes no battery and matching meter periods; monthly sampling is approximate.",
+      "type": "barchart",
+      "title": "Stroom per maand (kWh) · incl. totaal",
+      "description": "Gegroepeerd: netafname, eigen zonnestroom, teruglevering en het totale woningverbruik (= afname + eigen zonnestroom) als extra balk.",
       "gridPos": {
         "x": 12,
-        "y": 0,
+        "y": 4,
         "w": 12,
-        "h": 8
+        "h": 9
       },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "maxDataPoints": 9500,
       "targets": [
         {
           "refId": "A",
-          "expr": "label_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))), \"bill_item\", \"Afname (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))), \"bill_item\", \"Eigen zonnestroom (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace((-1 * (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))), \"bill_item\", \"Teruglevering (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace(((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) + (sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))))), \"bill_item\", \"Totaal woningverbruik (kWh)\", \"__name__\", \".*\")",
-          "legendFormat": "",
+          "expr": "label_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))), \"bill_item\", \"Netafname (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))), \"bill_item\", \"Eigen zonnestroom (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))), \"bill_item\", \"Teruglevering (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace(((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) + (sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))))), \"bill_item\", \"Totaal woningverbruik (kWh)\", \"__name__\", \".*\")",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "legendFormat": "",
           "format": "table",
           "instant": false,
           "range": true,
@@ -527,7 +804,6 @@
           "intervalFactor": 1
         }
       ],
-      "maxDataPoints": 9500,
       "transformations": [
         {
           "id": "merge",
@@ -577,7 +853,7 @@
             "excludeByName": {},
             "indexByName": {
               "Time\\bill_item": 0,
-              "Afname (kWh)": 1,
+              "Netafname (kWh)": 1,
               "Eigen zonnestroom (kWh)": 2,
               "Teruglevering (kWh)": 3,
               "Totaal woningverbruik (kWh)": 4
@@ -597,19 +873,6 @@
               }
             ]
           }
-        },
-        {
-          "id": "convertFieldType",
-          "options": {
-            "conversions": [
-              {
-                "targetField": "Maand",
-                "destinationType": "time",
-                "dateFormat": "YYYY-MM",
-                "timezone": "Europe/Amsterdam"
-              }
-            ]
-          }
         }
       ],
       "fieldConfig": {
@@ -618,28 +881,15 @@
           "decimals": 0,
           "noValue": "—",
           "custom": {
-            "drawStyle": "bars",
-            "barAlignment": 0,
-            "barWidthFactor": 0.62,
-            "fillOpacity": 65,
-            "lineWidth": 0,
-            "showPoints": "never",
-            "spanNulls": false,
-            "stacking": {
-              "mode": "normal",
-              "group": "energy"
-            },
-            "axisPlacement": "auto",
-            "scaleDistribution": {
-              "type": "linear"
-            }
+            "fillOpacity": 80,
+            "lineWidth": 0
           }
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "Afname (kWh)"
+              "options": "Netafname (kWh)"
             },
             "properties": [
               {
@@ -693,74 +943,58 @@
                   "mode": "fixed",
                   "fixedColor": "orange"
                 }
-              },
-              {
-                "id": "custom.drawStyle",
-                "value": "line"
-              },
-              {
-                "id": "custom.lineWidth",
-                "value": 3
-              },
-              {
-                "id": "custom.fillOpacity",
-                "value": 0
-              },
-              {
-                "id": "custom.showPoints",
-                "value": "always"
-              },
-              {
-                "id": "custom.pointSize",
-                "value": 5
-              },
-              {
-                "id": "custom.stacking",
-                "value": {
-                  "mode": "none",
-                  "group": "energy"
-                }
               }
             ]
           }
         ]
       },
       "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom"
+        "orientation": "vertical",
+        "xField": "Maand",
+        "showValue": "auto",
+        "stacking": "none",
+        "groupWidth": 0.8,
+        "barWidth": 0.9,
+        "xTickLabelRotation": 0,
+        "text": {
+          "valueSize": 11
         },
         "tooltip": {
           "mode": "multi",
           "sort": "none"
+        },
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
         }
       }
     },
     {
       "id": 23,
-      "title": "Zonnepanelen (kWh)",
       "type": "barchart",
-      "description": "Generation and estimated directly used PV energy; assumes no battery and matching observation periods.",
+      "title": "Zonnepanelen (kWh)",
+      "description": "PV-opwek gesplitst in direct gebruikt + teruggeleverd (gestapeld; hoogte = totale opwek).",
       "gridPos": {
         "x": 0,
-        "y": 8,
+        "y": 13,
         "w": 12,
-        "h": 8
+        "h": 9
       },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "maxDataPoints": 9500,
       "targets": [
         {
           "refId": "A",
-          "expr": "label_replace(sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])), \"bill_item\", \"PV-opwek (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))), \"bill_item\", \"Eigen zonnestroom (kWh)\", \"__name__\", \".*\")",
-          "legendFormat": "",
+          "expr": "label_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))), \"bill_item\", \"Direct gebruikt (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))), \"bill_item\", \"Teruggeleverd (kWh)\", \"__name__\", \".*\")",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "legendFormat": "",
           "format": "table",
           "instant": false,
           "range": true,
@@ -768,7 +1002,6 @@
           "intervalFactor": 1
         }
       ],
-      "maxDataPoints": 9500,
       "transformations": [
         {
           "id": "merge",
@@ -818,8 +1051,8 @@
             "excludeByName": {},
             "indexByName": {
               "Time\\bill_item": 0,
-              "PV-opwek (kWh)": 1,
-              "Eigen zonnestroom (kWh)": 2
+              "Direct gebruikt (kWh)": 1,
+              "Teruggeleverd (kWh)": 2
             },
             "renameByName": {
               "Time\\bill_item": "Maand"
@@ -842,58 +1075,40 @@
         "defaults": {
           "unit": "kwh",
           "decimals": 0,
-          "noValue": "—"
+          "noValue": "—",
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          }
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "Maand"
+              "options": "Direct gebruikt (kWh)"
             },
             "properties": [
               {
-                "id": "custom.width",
-                "value": 100
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "PV-opwek (kWh)"
+              "options": "Teruggeleverd (kWh)"
             },
             "properties": [
               {
-                "id": "unit",
-                "value": "kwh"
-              },
-              {
-                "id": "decimals",
-                "value": 0
-              },
-              {
-                "id": "custom.width",
-                "value": 125
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Eigen zonnestroom (kWh)"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "kwh"
-              },
-              {
-                "id": "decimals",
-                "value": 0
-              },
-              {
-                "id": "custom.width",
-                "value": 125
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
               }
             ]
           }
@@ -902,11 +1117,14 @@
       "options": {
         "orientation": "vertical",
         "xField": "Maand",
-        "showValue": "never",
-        "stacking": "none",
-        "groupWidth": 0.82,
-        "barWidth": 0.85,
-        "xTickLabelRotation": -25,
+        "showValue": "auto",
+        "stacking": "normal",
+        "groupWidth": 0.8,
+        "barWidth": 0.9,
+        "xTickLabelRotation": 0,
+        "text": {
+          "valueSize": 11
+        },
         "tooltip": {
           "mode": "multi",
           "sort": "none"
@@ -920,28 +1138,29 @@
     },
     {
       "id": 24,
-      "title": "Energiekosten per maand (€)",
       "type": "barchart",
-      "description": "Indicative gas and net electricity costs including the configured daily fixed rates. Uses existing illustrative defaults; supplier settlement, annual saldering, historical rate changes and tiered fees are not modelled.",
+      "title": "Energiekosten per maand (€) · incl. totaal",
+      "description": "Gas, stroom en totaal (gas + stroom) als extra balk. Indicatief.",
       "gridPos": {
         "x": 12,
-        "y": 8,
+        "y": 13,
         "w": 12,
-        "h": 8
+        "h": 9
       },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "maxDataPoints": 9500,
       "targets": [
         {
           "refId": "A",
-          "expr": "label_replace(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) * ${gas_eur_m3}) + ((((vector((time() / 86400) * ${gas_fixed_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) * (1 - ${fixed_cost_detail})) + ((((vector((time() / 86400) * ${gas_supply_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) + (vector((time() / 86400) * ${gas_network_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))))) * ${fixed_cost_detail}))), \"bill_item\", \"Gas totaal (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace(((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t2_eur_kwh}) + (-1 * (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t2_eur_kwh})) + ((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) * ${feedin_fee_eur_kwh}) + ((((vector((time() / 86400) * ${elec_fixed_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) * (1 - ${fixed_cost_detail})) + ((((vector((time() / 86400) * ${elec_supply_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) + (vector((time() / 86400) * ${elec_network_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) + (-1 * (vector((time() / 86400) * ${tax_reduction_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))))) * ${fixed_cost_detail}))), \"bill_item\", \"Stroom totaal (EUR)\", \"__name__\", \".*\")",
-          "legendFormat": "",
+          "expr": "label_replace(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) * ${gas_eur_m3}) + ((vector((time() / 86400) * ${gas_fixed_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) * (1 - ${fixed_cost_detail})) + (((vector((time() / 86400) * ${gas_supply_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) + (vector((time() / 86400) * ${gas_network_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) * ${fixed_cost_detail})), \"bill_item\", \"Gas (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace(((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t2_eur_kwh}) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t2_eur_kwh}) + (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) * ${feedin_fee_eur_kwh} + ((vector((time() / 86400) * ${elec_fixed_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) * (1 - ${fixed_cost_detail})) + (((vector((time() / 86400) * ${elec_supply_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) + (vector((time() / 86400) * ${elec_network_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) - (vector((time() / 86400) * ${tax_reduction_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) * ${fixed_cost_detail})), \"bill_item\", \"Stroom (EUR)\", \"__name__\", \".*\")",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "legendFormat": "",
           "format": "table",
           "instant": false,
           "range": true,
@@ -949,7 +1168,6 @@
           "intervalFactor": 1
         }
       ],
-      "maxDataPoints": 9500,
       "transformations": [
         {
           "id": "merge",
@@ -999,12 +1217,25 @@
             "excludeByName": {},
             "indexByName": {
               "Time\\bill_item": 0,
-              "Gas totaal (EUR)": 1,
-              "Stroom totaal (EUR)": 2
+              "Gas (EUR)": 1,
+              "Stroom (EUR)": 2
             },
             "renameByName": {
               "Time\\bill_item": "Maand"
             }
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "alias": "Totaal (EUR)",
+            "binary": {
+              "left": "Gas (EUR)",
+              "operator": "+",
+              "right": "Stroom (EUR)"
+            },
+            "replaceFields": false
           }
         },
         {
@@ -1023,58 +1254,55 @@
         "defaults": {
           "unit": "currencyEUR",
           "decimals": 0,
-          "noValue": "—"
+          "noValue": "—",
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          }
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "Maand"
+              "options": "Gas (EUR)"
             },
             "properties": [
               {
-                "id": "custom.width",
-                "value": 100
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Gas totaal (EUR)"
+              "options": "Stroom (EUR)"
             },
             "properties": [
               {
-                "id": "unit",
-                "value": "currencyEUR"
-              },
-              {
-                "id": "decimals",
-                "value": 0
-              },
-              {
-                "id": "custom.width",
-                "value": 125
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Stroom totaal (EUR)"
+              "options": "Totaal (EUR)"
             },
             "properties": [
               {
-                "id": "unit",
-                "value": "currencyEUR"
-              },
-              {
-                "id": "decimals",
-                "value": 0
-              },
-              {
-                "id": "custom.width",
-                "value": 125
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
               }
             ]
           }
@@ -1083,11 +1311,14 @@
       "options": {
         "orientation": "vertical",
         "xField": "Maand",
-        "showValue": "never",
+        "showValue": "auto",
         "stacking": "none",
-        "groupWidth": 0.82,
-        "barWidth": 0.85,
-        "xTickLabelRotation": -25,
+        "groupWidth": 0.8,
+        "barWidth": 0.9,
+        "xTickLabelRotation": 0,
+        "text": {
+          "valueSize": 11
+        },
         "tooltip": {
           "mode": "multi",
           "sort": "none"
@@ -1103,12 +1334,18 @@
       "id": 56,
       "type": "timeseries",
       "title": "Temperatuur binnen en buiten (°C)",
-      "description": "Choose the living-room Shelly in Controls. All/unconfigured deliberately matches nothing. Daikin and Open-Meteo are outdoor references; 30-minute sample lookback avoids normal weather-scrape gaps.",
+      "description": "Woonkamer = Shelly ${shelly_device_id} (gevuld, oranje). Buiten: Daikin-buitenunit en Open-Meteo. Groene band = comfortzone 19–21 °C. Gaten = geen data.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "maxDataPoints": 1500,
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 9
+      },
       "targets": [
         {
           "refId": "A",
@@ -1155,16 +1392,40 @@
           "unit": "celsius",
           "decimals": 1,
           "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "#73BF6920",
+                "value": 19
+              },
+              {
+                "color": "transparent",
+                "value": 21
+              }
+            ]
+          },
           "custom": {
             "drawStyle": "line",
-            "lineWidth": 2,
+            "lineInterpolation": "smooth",
+            "lineWidth": 1,
             "fillOpacity": 0,
             "showPoints": "never",
-            "spanNulls": false,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
+            "spanNulls": 3600000,
+            "thresholdsStyle": {
+              "mode": "area"
+            },
+            "axisSoftMin": 0,
+            "axisSoftMax": 25,
+            "axisLabel": ""
           }
         },
         "overrides": [
@@ -1180,6 +1441,22 @@
                   "mode": "fixed",
                   "fixedColor": "orange"
                 }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 3
+              },
+              {
+                "id": "custom.lineInterpolation",
+                "value": "stepAfter"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 12
+              },
+              {
+                "id": "custom.gradientMode",
+                "value": "opacity"
               }
             ]
           },
@@ -1194,6 +1471,12 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "custom.thresholdsStyle",
+                "value": {
+                  "mode": "off"
                 }
               }
             ]
@@ -1210,6 +1493,22 @@
                   "mode": "fixed",
                   "fixedColor": "green"
                 }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.thresholdsStyle",
+                "value": {
+                  "mode": "off"
+                }
               }
             ]
           }
@@ -1218,45 +1517,47 @@
       "options": {
         "legend": {
           "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom"
+          "displayMode": "table",
+          "placement": "right",
+          "width": 300,
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "min",
+            "max"
+          ]
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "none"
+          "sort": "desc"
         }
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 16,
-        "w": 24,
-        "h": 9
       }
     },
     {
       "id": 31,
-      "title": "Maandoverzicht · verbruik",
       "type": "table",
-      "description": "Most useful totals first; scroll for tariff registers. Monthly samples can be incomplete. Household consumption assumes no battery.",
+      "title": "Maandoverzicht · verbruik (onderste rij = totaal)",
+      "description": "Footer toont de som over alle maanden in de gekozen periode.",
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 30,
         "w": 24,
-        "h": 9
+        "h": 10
       },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "maxDataPoints": 9500,
       "targets": [
         {
           "refId": "A",
-          "expr": "label_replace(sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])), \"bill_item\", \"Gas (m3)\", \"__name__\", \".*\")\n or \nlabel_replace(((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) + (sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))))), \"bill_item\", \"Woningverbruik (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))), \"bill_item\", \"Netafname totaal (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))), \"bill_item\", \"PV direct gebruikt (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))), \"bill_item\", \"Teruglevering totaal (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace(sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])), \"bill_item\", \"PV-opwek (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace(((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))), \"bill_item\", \"Netto netafname (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace(sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])), \"bill_item\", \"Netafname T1 (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace(sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])), \"bill_item\", \"Netafname T2 (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace(sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])), \"bill_item\", \"Teruglevering T1 (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace(sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])), \"bill_item\", \"Teruglevering T2 (kWh)\", \"__name__\", \".*\")",
-          "legendFormat": "",
+          "expr": "label_replace(sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])), \"bill_item\", \"Gas (m3)\", \"__name__\", \".*\")\n or \nlabel_replace(((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) + (sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))))), \"bill_item\", \"Woningverbruik (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))), \"bill_item\", \"Netafname (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))), \"bill_item\", \"PV direct (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))), \"bill_item\", \"Teruglevering (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace(sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])), \"bill_item\", \"PV-opwek (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace(((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))), \"bill_item\", \"Netto afname (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace(sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])), \"bill_item\", \"Afname T1\", \"__name__\", \".*\")\n or \nlabel_replace(sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])), \"bill_item\", \"Afname T2\", \"__name__\", \".*\")\n or \nlabel_replace(sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])), \"bill_item\", \"Terug T1\", \"__name__\", \".*\")\n or \nlabel_replace(sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])), \"bill_item\", \"Terug T2\", \"__name__\", \".*\")",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "legendFormat": "",
           "format": "table",
           "instant": false,
           "range": true,
@@ -1264,7 +1565,6 @@
           "intervalFactor": 1
         }
       ],
-      "maxDataPoints": 9500,
       "transformations": [
         {
           "id": "merge",
@@ -1316,15 +1616,15 @@
               "Time\\bill_item": 0,
               "Gas (m3)": 1,
               "Woningverbruik (kWh)": 2,
-              "Netafname totaal (kWh)": 3,
-              "PV direct gebruikt (kWh)": 4,
-              "Teruglevering totaal (kWh)": 5,
+              "Netafname (kWh)": 3,
+              "PV direct (kWh)": 4,
+              "Teruglevering (kWh)": 5,
               "PV-opwek (kWh)": 6,
-              "Netto netafname (kWh)": 7,
-              "Netafname T1 (kWh)": 8,
-              "Netafname T2 (kWh)": 9,
-              "Teruglevering T1 (kWh)": 10,
-              "Teruglevering T2 (kWh)": 11
+              "Netto afname (kWh)": 7,
+              "Afname T1": 8,
+              "Afname T2": 9,
+              "Terug T1": 10,
+              "Terug T2": 11
             },
             "renameByName": {
               "Time\\bill_item": "Maand"
@@ -1347,7 +1647,10 @@
         "defaults": {
           "unit": "short",
           "decimals": 2,
-          "noValue": "—"
+          "noValue": "—",
+          "custom": {
+            "align": "auto"
+          }
         },
         "overrides": [
           {
@@ -1358,7 +1661,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 100
+                "value": 90
               }
             ]
           },
@@ -1375,10 +1678,6 @@
               {
                 "id": "decimals",
                 "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
               }
             ]
           },
@@ -1395,17 +1694,13 @@
               {
                 "id": "decimals",
                 "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Netafname totaal (kWh)"
+              "options": "Netafname (kWh)"
             },
             "properties": [
               {
@@ -1415,17 +1710,13 @@
               {
                 "id": "decimals",
                 "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "PV direct gebruikt (kWh)"
+              "options": "PV direct (kWh)"
             },
             "properties": [
               {
@@ -1435,17 +1726,13 @@
               {
                 "id": "decimals",
                 "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Teruglevering totaal (kWh)"
+              "options": "Teruglevering (kWh)"
             },
             "properties": [
               {
@@ -1455,10 +1742,6 @@
               {
                 "id": "decimals",
                 "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
               }
             ]
           },
@@ -1475,17 +1758,13 @@
               {
                 "id": "decimals",
                 "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Netto netafname (kWh)"
+              "options": "Netto afname (kWh)"
             },
             "properties": [
               {
@@ -1495,17 +1774,13 @@
               {
                 "id": "decimals",
                 "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Netafname T1 (kWh)"
+              "options": "Afname T1"
             },
             "properties": [
               {
@@ -1515,17 +1790,13 @@
               {
                 "id": "decimals",
                 "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Netafname T2 (kWh)"
+              "options": "Afname T2"
             },
             "properties": [
               {
@@ -1535,17 +1806,13 @@
               {
                 "id": "decimals",
                 "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Teruglevering T1 (kWh)"
+              "options": "Terug T1"
             },
             "properties": [
               {
@@ -1555,17 +1822,13 @@
               {
                 "id": "decimals",
                 "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Teruglevering T2 (kWh)"
+              "options": "Terug T2"
             },
             "properties": [
               {
@@ -1575,10 +1838,6 @@
               {
                 "id": "decimals",
                 "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
               }
             ]
           }
@@ -1586,10 +1845,15 @@
       },
       "options": {
         "showHeader": true,
-        "footer": {
-          "show": false
-        },
         "cellHeight": "sm",
+        "footer": {
+          "show": true,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        },
         "sortBy": [
           {
             "displayName": "Maand",
@@ -1600,28 +1864,29 @@
     },
     {
       "id": 32,
-      "title": "Maandoverzicht · kosten (€ indicatief)",
       "type": "table",
-      "description": "Illustrative all-in variable rates and net fixed charges. Controls menu switches aggregate rates to detailed supply/network/tax inputs (0/1); never counts both. Not an official invoice.",
+      "title": "Maandoverzicht · kosten (€ indicatief, onderste rij = totaal)",
+      "description": "Illustratieve tarieven; geen factuur. Footer = som.",
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 40,
         "w": 24,
-        "h": 9
+        "h": 10
       },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "maxDataPoints": 9500,
       "targets": [
         {
           "refId": "A",
-          "expr": "label_replace((((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) * ${gas_eur_m3}) + ((((vector((time() / 86400) * ${gas_fixed_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) * (1 - ${fixed_cost_detail})) + ((((vector((time() / 86400) * ${gas_supply_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) + (vector((time() / 86400) * ${gas_network_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))))) * ${fixed_cost_detail}))) + ((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t2_eur_kwh}) + (-1 * (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t2_eur_kwh})) + ((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) * ${feedin_fee_eur_kwh}) + ((((vector((time() / 86400) * ${elec_fixed_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) * (1 - ${fixed_cost_detail})) + ((((vector((time() / 86400) * ${elec_supply_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) + (vector((time() / 86400) * ${elec_network_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) + (-1 * (vector((time() / 86400) * ${tax_reduction_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))))) * ${fixed_cost_detail})))), \"bill_item\", \"Totaal indicatief (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) * ${gas_eur_m3}) + ((((vector((time() / 86400) * ${gas_fixed_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) * (1 - ${fixed_cost_detail})) + ((((vector((time() / 86400) * ${gas_supply_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) + (vector((time() / 86400) * ${gas_network_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))))) * ${fixed_cost_detail}))), \"bill_item\", \"Gas totaal indicatief (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace(((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t2_eur_kwh}) + (-1 * (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t2_eur_kwh})) + ((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) * ${feedin_fee_eur_kwh}) + ((((vector((time() / 86400) * ${elec_fixed_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) * (1 - ${fixed_cost_detail})) + ((((vector((time() / 86400) * ${elec_supply_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) + (vector((time() / 86400) * ${elec_network_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) + (-1 * (vector((time() / 86400) * ${tax_reduction_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))))) * ${fixed_cost_detail}))), \"bill_item\", \"Stroom totaal indicatief (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) * ${gas_eur_m3}), \"bill_item\", \"Gas verbruikskosten (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace(((vector((time() / 86400) * ${gas_fixed_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) and on() (vector(${fixed_cost_detail}) == 0), \"bill_item\", \"Gas vast totaal (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace(((vector((time() / 86400) * ${gas_supply_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) and on() (vector(${fixed_cost_detail}) == 1), \"bill_item\", \"Gas levering vast (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace(((vector((time() / 86400) * ${gas_network_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) and on() (vector(${fixed_cost_detail}) == 1), \"bill_item\", \"Gas netbeheer (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t2_eur_kwh}), \"bill_item\", \"Stroom afname (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace((-1 * (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t2_eur_kwh})), \"bill_item\", \"Terugleververgoeding (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace(((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) * ${feedin_fee_eur_kwh}), \"bill_item\", \"Terugleverkosten (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace(((vector((time() / 86400) * ${elec_fixed_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) and on() (vector(${fixed_cost_detail}) == 0), \"bill_item\", \"Stroom vast netto (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace(((vector((time() / 86400) * ${elec_supply_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) and on() (vector(${fixed_cost_detail}) == 1), \"bill_item\", \"Stroom levering vast (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace(((vector((time() / 86400) * ${elec_network_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) and on() (vector(${fixed_cost_detail}) == 1), \"bill_item\", \"Stroom netbeheer (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace(((-1 * (vector((time() / 86400) * ${tax_reduction_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))))) and on() (vector(${fixed_cost_detail}) == 1), \"bill_item\", \"Belastingvermindering (EUR)\", \"__name__\", \".*\")",
-          "legendFormat": "",
+          "expr": "label_replace((((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) * ${gas_eur_m3}) + ((vector((time() / 86400) * ${gas_fixed_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) * (1 - ${fixed_cost_detail})) + (((vector((time() / 86400) * ${gas_supply_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) + (vector((time() / 86400) * ${gas_network_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) * ${fixed_cost_detail})) + ((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t2_eur_kwh}) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t2_eur_kwh}) + (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) * ${feedin_fee_eur_kwh} + ((vector((time() / 86400) * ${elec_fixed_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) * (1 - ${fixed_cost_detail})) + (((vector((time() / 86400) * ${elec_supply_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) + (vector((time() / 86400) * ${elec_network_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) - (vector((time() / 86400) * ${tax_reduction_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) * ${fixed_cost_detail}))), \"bill_item\", \"Totaal (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) * ${gas_eur_m3}) + ((vector((time() / 86400) * ${gas_fixed_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) * (1 - ${fixed_cost_detail})) + (((vector((time() / 86400) * ${gas_supply_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) + (vector((time() / 86400) * ${gas_network_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) * ${fixed_cost_detail})), \"bill_item\", \"Gas (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace(((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t2_eur_kwh}) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t2_eur_kwh}) + (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) * ${feedin_fee_eur_kwh} + ((vector((time() / 86400) * ${elec_fixed_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) * (1 - ${fixed_cost_detail})) + (((vector((time() / 86400) * ${elec_supply_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) + (vector((time() / 86400) * ${elec_network_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) - (vector((time() / 86400) * ${tax_reduction_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) * ${fixed_cost_detail})), \"bill_item\", \"Stroom (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) * ${gas_eur_m3}), \"bill_item\", \"Gas verbruik (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t2_eur_kwh}), \"bill_item\", \"Stroom afname (EUR)\", \"__name__\", \".*\")\n or \nlabel_replace((-1 * (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t2_eur_kwh})), \"bill_item\", \"Terugleververgoeding (EUR)\", \"__name__\", \".*\")",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "legendFormat": "",
           "format": "table",
           "instant": false,
           "range": true,
@@ -1629,7 +1894,6 @@
           "intervalFactor": 1
         }
       ],
-      "maxDataPoints": 9500,
       "transformations": [
         {
           "id": "merge",
@@ -1679,20 +1943,12 @@
             "excludeByName": {},
             "indexByName": {
               "Time\\bill_item": 0,
-              "Totaal indicatief (EUR)": 1,
-              "Gas totaal indicatief (EUR)": 2,
-              "Stroom totaal indicatief (EUR)": 3,
-              "Gas verbruikskosten (EUR)": 4,
-              "Gas vast totaal (EUR)": 5,
-              "Gas levering vast (EUR)": 6,
-              "Gas netbeheer (EUR)": 7,
-              "Stroom afname (EUR)": 8,
-              "Terugleververgoeding (EUR)": 9,
-              "Terugleverkosten (EUR)": 10,
-              "Stroom vast netto (EUR)": 11,
-              "Stroom levering vast (EUR)": 12,
-              "Stroom netbeheer (EUR)": 13,
-              "Belastingvermindering (EUR)": 14
+              "Totaal (EUR)": 1,
+              "Gas (EUR)": 2,
+              "Stroom (EUR)": 3,
+              "Gas verbruik (EUR)": 4,
+              "Stroom afname (EUR)": 5,
+              "Terugleververgoeding (EUR)": 6
             },
             "renameByName": {
               "Time\\bill_item": "Maand"
@@ -1715,7 +1971,10 @@
         "defaults": {
           "unit": "short",
           "decimals": 2,
-          "noValue": "—"
+          "noValue": "—",
+          "custom": {
+            "align": "auto"
+          }
         },
         "overrides": [
           {
@@ -1726,14 +1985,14 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 100
+                "value": 90
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Totaal indicatief (EUR)"
+              "options": "Totaal (EUR)"
             },
             "properties": [
               {
@@ -1743,17 +2002,13 @@
               {
                 "id": "decimals",
                 "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 150
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Gas totaal indicatief (EUR)"
+              "options": "Gas (EUR)"
             },
             "properties": [
               {
@@ -1763,17 +2018,13 @@
               {
                 "id": "decimals",
                 "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Stroom totaal indicatief (EUR)"
+              "options": "Stroom (EUR)"
             },
             "properties": [
               {
@@ -1783,17 +2034,13 @@
               {
                 "id": "decimals",
                 "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Gas verbruikskosten (EUR)"
+              "options": "Gas verbruik (EUR)"
             },
             "properties": [
               {
@@ -1803,70 +2050,6 @@
               {
                 "id": "decimals",
                 "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Gas vast totaal (EUR)"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "currencyEUR"
-              },
-              {
-                "id": "decimals",
-                "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Gas levering vast (EUR)"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "currencyEUR"
-              },
-              {
-                "id": "decimals",
-                "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Gas netbeheer (EUR)"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "currencyEUR"
-              },
-              {
-                "id": "decimals",
-                "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
               }
             ]
           },
@@ -1883,10 +2066,6 @@
               {
                 "id": "decimals",
                 "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
               }
             ]
           },
@@ -1903,110 +2082,6 @@
               {
                 "id": "decimals",
                 "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Terugleverkosten (EUR)"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "currencyEUR"
-              },
-              {
-                "id": "decimals",
-                "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Stroom vast netto (EUR)"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "currencyEUR"
-              },
-              {
-                "id": "decimals",
-                "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Stroom levering vast (EUR)"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "currencyEUR"
-              },
-              {
-                "id": "decimals",
-                "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Stroom netbeheer (EUR)"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "currencyEUR"
-              },
-              {
-                "id": "decimals",
-                "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Belastingvermindering (EUR)"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "currencyEUR"
-              },
-              {
-                "id": "decimals",
-                "value": 2
-              },
-              {
-                "id": "custom.width",
-                "value": 125
               }
             ]
           }
@@ -2014,10 +2089,15 @@
       },
       "options": {
         "showHeader": true,
-        "footer": {
-          "show": false
-        },
         "cellHeight": "sm",
+        "footer": {
+          "show": true,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        },
         "sortBy": [
           {
             "displayName": "Maand",
@@ -2025,173 +2105,6 @@
           }
         ]
       }
-    },
-    {
-      "id": 40,
-      "type": "row",
-      "title": "Verwarmingsscenario (optioneel)",
-      "collapsed": true,
-      "gridPos": {
-        "x": 0,
-        "y": 43,
-        "w": 24,
-        "h": 1
-      },
-      "panels": [
-        {
-          "id": 45,
-          "title": "Extra gas / 30d (indicatief)",
-          "type": "stat",
-          "description": "Scenario, not measured: configured temperature increase and estimated domestic hot-water baseline.",
-          "gridPos": {
-            "x": 0,
-            "y": 44,
-            "w": 8,
-            "h": 4
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg(avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d]))),1)) * (30 * ${setpoint_delta_c}))",
-              "legendFormat": "",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              },
-              "format": "time_series",
-              "instant": true,
-              "range": false
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "unit": "m3",
-              "decimals": 2,
-              "noValue": "—"
-            },
-            "overrides": []
-          },
-          "options": {
-            "colorMode": "none",
-            "graphMode": "none",
-            "justifyMode": "auto",
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "textMode": "auto"
-          }
-        },
-        {
-          "id": 46,
-          "title": "Extra kosten / 30d (indicatief)",
-          "type": "stat",
-          "description": "Scenario using configured illustrative gas price and temperature increase.",
-          "gridPos": {
-            "x": 8,
-            "y": 44,
-            "w": 8,
-            "h": 4
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "(((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg(avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d]))),1)) * (30 * ${setpoint_delta_c})) * ${gas_eur_m3})",
-              "legendFormat": "",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              },
-              "format": "time_series",
-              "instant": true,
-              "range": false
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "unit": "currencyEUR",
-              "decimals": 2,
-              "noValue": "—"
-            },
-            "overrides": []
-          },
-          "options": {
-            "colorMode": "none",
-            "graphMode": "none",
-            "justifyMode": "auto",
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "textMode": "auto"
-          }
-        },
-        {
-          "id": 47,
-          "title": "Gasprognose / 48h (indicatief)",
-          "type": "stat",
-          "description": "48-uursverwachting alleen bij verse, volledige weerdata; geen stookautomatisering.",
-          "gridPos": {
-            "x": 16,
-            "y": 44,
-            "w": 8,
-            "h": 4
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "(((((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg(avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d]))),1))) * (sum(clamp_min(${heating_reference_c} - last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m]),0)) / 24)) + 2 * ${hotwater_m3_day})) and on() ((min(last_over_time(weather_up{job=\"weather-prometheus-exporter\"}[30m])) == 1) and on() ((time() - max(last_over_time(weather_last_success_timestamp_seconds{job=\"weather-prometheus-exporter\"}[30m]))) < 2100) and on() (count(last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m])) == 48))",
-              "legendFormat": "",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              },
-              "format": "time_series",
-              "instant": true,
-              "range": false
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "unit": "m3",
-              "decimals": 2,
-              "noValue": "—"
-            },
-            "overrides": []
-          },
-          "options": {
-            "colorMode": "none",
-            "graphMode": "none",
-            "justifyMode": "auto",
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "textMode": "auto"
-          }
-        }
-      ]
     }
   ]
 }
