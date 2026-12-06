@@ -37,7 +37,9 @@ def expand(expr, values=None):
               'elec_t2_eur_kwh': '0.2703', 'credit_t1_eur_kwh': '0.2703',
               'credit_t2_eur_kwh': '0.2703', 'feedin_fee_eur_kwh': '0',
               'elec_fixed_eur_day': '-0.13', 'gas_eur_m3': '1.59',
-              'gas_fixed_eur_day': '1.04', **(values or {})}
+              'gas_fixed_eur_day': '1.04', 'shelly_device_id': '.*',
+              'heating_reference_c': '18', 'hotwater_m3_day': '0.5',
+              'setpoint_delta_c': '0.5', **(values or {})}
     # Consume the entire Grafana interpolation, including date:seconds.
     # The old pattern only consumed ':date', leaving ':seconds}' for promtool.
     return re.sub(r'\$\{(\w+)(?::\w+)*\}|\$(\w+)', lambda m: values[m[1] or m[2]], expr)
@@ -63,8 +65,14 @@ energy = dashboards['home-energy-insights']
 assert energy['timezone'] == 'Europe/Amsterdam'
 assert energy['time'] == {'from': 'now/d', 'to': 'now'}
 assert energy['editable'] is False
-assert len(energy['templating']['list']) == 8
-assert all(v['type'] == 'textbox' for v in energy['templating']['list'])
+# Eight existing editable price fields plus one Shelly selector and three
+# editable heating model inputs. The selector is a Prometheus query variable.
+energy_vars = {v['name']: v for v in energy['templating']['list']}
+assert len(energy_vars) == 12
+assert sum(v['type'] == 'textbox' for v in energy_vars.values()) == 11
+assert energy_vars['shelly_device_id']['type'] == 'query'
+assert all(energy_vars[n]['type'] == 'textbox' for n in
+           ['heating_reference_c', 'hotwater_m3_day', 'setpoint_delta_c'])
 energy_panels = {p['id']: p for p in energy['panels']}
 for panel_id, register in [(1, 'dsmr_electricity_import_total_kwh_tariff_1'),
                             (2, 'dsmr_electricity_export_total_kwh_tariff_1'),
@@ -77,6 +85,28 @@ for panel_id, register in [(1, 'dsmr_electricity_import_total_kwh_tariff_1'),
 for chart_id, duration in [(20, '1h'), (23, '1d'), (26, '30d')]:
     expr = energy_panels[chart_id]['targets'][0]['expr']
     assert f'offset {duration}' in expr, (chart_id, expr)
+# Monthly comparisons use a query range and time->local-month->diff transform.
+# Panel ids and old rolling charts are retained, so their references remain stable.
+for monthly_id in range(202, 210):
+    monthly = energy_panels[monthly_id]
+    assert monthly['type'] == 'table'
+    assert monthly['targets'][0]['range'] and not monthly['targets'][0]['instant']
+    assert monthly['targets'][0]['format'] == 'table'
+    assert 'last_over_time(' in monthly['targets'][0]['expr']
+    assert monthly['transformations'][0]['id'] == 'formatTime'
+    assert monthly['transformations'][0]['options']['timezone'] == 'Europe/Amsterdam'
+    assert monthly['transformations'][1]['id'] == 'groupBy'
+    assert monthly['transformations'][1]['options']['fields']['Value']['aggregations'] == ['diff', 'count']
+assert 'dsmr_gas_total_m3' in energy_panels[202]['targets'][0]['expr']
+assert 'tariff_1' in energy_panels[203]['targets'][0]['expr']
+assert 'tariff_2' in energy_panels[203]['targets'][0]['expr']
+assert 'goodwe_total_generation_kwh' in energy_panels[205]['targets'][0]['expr']
+assert 'shelly_temperature_celsius' in energy_panels[211]['targets'][0]['expr']
+assert 'shelly_humidity_percent' in energy_panels[212]['targets'][0]['expr']
+assert 'weather_temperature_celsius' in energy_panels[213]['targets'][0]['expr']
+assert 'daikin_outdoor_temperature_celsius' in energy_panels[214]['targets'][0]['expr']
+assert 'weather_forecast_temperature_celsius' in energy_panels[223]['targets'][0]['expr']
+assert 'weather_up' in energy_panels[223]['targets'][0]['expr']
 assert 'gas_eur_m3' in energy_panels[8]['targets'][0]['expr']
 assert '__range_s' in energy_panels[9]['targets'][0]['expr']
 assert '/d/home-energy-insights' in paths['homelab-overview'].read_text()
