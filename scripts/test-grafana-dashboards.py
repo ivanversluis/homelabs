@@ -38,7 +38,7 @@ def expand(expr, values=None):
               'credit_t2_eur_kwh': '0.2703', 'feedin_fee_eur_kwh': '0',
               'elec_fixed_eur_day': '-0.13', 'gas_eur_m3': '1.59',
               'gas_fixed_eur_day': '1.04', 'shelly_device_id': '.*',
-              'heating_reference_c': '18', 'hotwater_m3_day': '0.5',
+              'heating_reference_c': '20', 'hotwater_m3_day': '0.5',
               'setpoint_delta_c': '0.5', **(values or {})}
     # Consume the entire Grafana interpolation, including date:seconds.
     # The old pattern only consumed ':date', leaving ':seconds}' for promtool.
