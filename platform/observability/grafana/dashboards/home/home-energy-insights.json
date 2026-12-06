@@ -166,10 +166,10 @@
         "label": "Indoor reference °C",
         "description": "Baseline room temperature for the simplified weather-normalization model",
         "type": "textbox",
-        "query": "18",
+        "query": "20",
         "current": {
-          "text": "18",
-          "value": "18"
+          "text": "20",
+          "value": "20"
         },
         "options": [],
         "hide": 0,
@@ -2563,7 +2563,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "### Calendar months and heating insights\n\nTables below compare **hourly-sampled** meter register differences grouped by local calendar month (a rolling 12-month query window; first and current months may be incomplete), not rolling 30-day values. The first/last sampling hour can be incomplete. For supplier reconciliation, select **Last month** in the existing period KPI section above; that uses the original boundary-register queries. The sample-count column helps spot missing history.\n\nRoom telemetry is selectable from the **Shelly device** variable; choose the living-room device. Daikin and Open-Meteo are outdoor temperature references, not the living-room thermostat.\n\n**Heating estimates are experiments, not predictive billing:** the 30-day gas total includes bathing and other hot water; the editable hot-water baseline, reference temperature and setpoint increase are assumptions. Forecasts use only 48 hourly weather points and require a fresh, complete source. Results are *not* a fitted building-physics model or a replacement for measured comparisons.\n\n**Important:** A change in the meter register within the first hour of a calendar month can be missed; historical gaps can bias the difference. These month tables are for trends, **not exact settlement**. Use selected-month KPI at the top to reconcile exact period boundaries and validate with utility statement. Fixed daily charges and supplier-specific netting are not included in the monthly variable cost tables."
+        "content": "### Calendar months and heating insights\n\nTables below compare **hourly-sampled** meter register differences grouped by local calendar month (a rolling 12-month query window; first and current months may be incomplete), not rolling 30-day values. The first/last sampling hour can be incomplete. For supplier reconciliation, select **Last month** in the existing period KPI section above; that uses the original boundary-register queries. The sample-count column helps spot missing history.\n\nRoom telemetry is selectable from the **Shelly device** variable; choose the living-room device. Daikin and Open-Meteo are outdoor temperature references, not the living-room thermostat.\n\n**Heating estimates are experiments, not predictive billing:** the 30-day gas total includes bathing and other hot water; the editable hot-water baseline, reference temperature and setpoint increase are assumptions. Forecasts use only 48 hourly weather points and require a fresh, complete source. Results are *not* a fitted building-physics model or a replacement for measured comparisons.\n\n**Important:** A change in the meter register within the first hour of a calendar month can be missed; historical gaps can bias the difference. These month tables are for trends, **not exact settlement**. Use selected-month KPI at the top to reconcile exact period boundaries and validate with utility statement. Fixed daily charges and supplier-specific netting are not included in the monthly variable cost tables.\n\n**Privacy:** Template values are generic. Select your room sensor and set your actual comfort temperature only in Grafana; do not commit device IDs, room temperatures or meter readings."
       }
     },
     {
