@@ -84,9 +84,9 @@ incomplete histories. The default table view requests around 12 months of data.
   difference. **Do not interpret missing, reset, or negative series as zero.**
 - For exact month-end validation, choose **Last month** on the existing KPI
   section and compare against meter registers and the utility invoice.
-  For November 2026 select **2026-11-01 00:00 through 2026-12-01 00:00**
-  in Europe/Amsterdam. `Gas used · 30 days` must **not** be substituted
-  for calendar-November consumption.
+  Select the first day of a completed month at 00:00 until the first day
+  of the following month at 00:00 in Europe/Amsterdam. The rolling
+  `Gas used · 30 days` chart must **not** be used as a calendar-month total.
 - Prometheus is only configured for at most 365 days and can retain less due
   to its 50 GB size cap. Historical months outside retention are unavailable.
 - The estimated PV self-consumption assumes GoodWe production and DSMR export
@@ -114,10 +114,13 @@ The Daikin indoor temperature is not used as a thermostat reading.
 
 ### How the heating estimates work (illustrative, not calibrated)
 
+Values shown in example formulas and Grafana defaults are generic placeholders;
+no private indoor setting or real sensor identity should be committed to Git.
+
 Edit three Grafana variables:
 - `heating_reference_c`: assumed living-room setpoint, default **18 °C**
 - `hotwater_m3_day`: assumed domestic hot-water/non-heating gas baseline,
-  default **0.5 m³/day**; estimate from summer gas use rather than treating it
+  a neutral **0.5 m³/day** example; estimate from summer gas use rather than treating it
   as a measured value
 - `setpoint_delta_c`: proposed increase, default **0.5 °C**
 
@@ -140,7 +143,7 @@ The 48-hour weather forecast uses 48 individually labelled hourly Open-Meteo
 temperatures and degree-hours:
 
 ```text
-forecast_heating_gas_48h ≈ q * sum(max(0, 18 - forecast_temp_hour))/24
+forecast_heating_gas_48h ≈ q * sum(max(0, heating_reference_c - forecast_temp_hour))/24
 forecast_total_gas_48h ≈ forecast_heating_gas_48h + 2 * hotwater_m3_day
 forecast_variable_cost ≈ forecast_total_gas_48h * gas_eur_m3
 ```
@@ -156,10 +159,10 @@ building thermal mass, insulation, boiler modulation/efficiency, or bathroom
 hot-water events. These inputs affect accuracy materially; the results are
 a **scenario estimate, not a fitted model or a guaranteed € saving**.
 
-After collecting several weeks of data at 18 °C, improve the model using
+After collecting several weeks of data at a stable indoor setting, improve the model using
 daily gas volume **minus summer-calibrated domestic hot water**, normalized
-to local heating degree-days. Compare at least a week at 18 °C and a week at
-18.5 °C while checking weather, wind, occupancy and shower/bath use.
+to local heating degree-days. Compare at least a week at one stable setting and
+another at +0.5 °C while checking weather, wind, occupancy and shower/bath use.
 Avoid automated thermostat control or pricing decisions from these panels.
 
 ### Post-deployment verification checklist
