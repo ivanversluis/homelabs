@@ -40,6 +40,16 @@ amounts are estimates derived from editable tariff fields. See
 rates, limitations (including Dutch net metering ending in 2027),
 time-zone/DST caveats and validation steps.
 
+The Home Energy dashboard also includes **calendar-month comparison tables** for
+gas, electricity import/export, PV generation/estimated local use and variable
+costs; **Shelly room temperature/humidity**, **Daikin versus Open-Meteo outdoor
+temperatures**, and editable **+0.5 °C / 48-hour weather what-if estimates**.
+These additions use the existing `prometheus` datasource and do not add
+exporters, credentials, or Kubernetes workloads. Month tables sample register
+values hourly; check the existing selected-month KPI for meter-boundary
+reconciliation. Details, accuracy limits, data availability, and validation are
+in [energy dashboard accounting and validation](home-energy-usage-costs.md).
+
 ## Source and provisioning
 
 Editable definitions are ordinary JSON under
