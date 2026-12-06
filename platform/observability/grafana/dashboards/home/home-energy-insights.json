@@ -3532,7 +3532,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d])),1)) * (30 * ${setpoint_delta_c}))",
+          "expr": "((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg(avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d]))),1)) * (30 * ${setpoint_delta_c}))",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -3582,7 +3582,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d])),1)) * (30 * ${setpoint_delta_c})) * ${gas_eur_m3})",
+          "expr": "(((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg(avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d]))),1)) * (30 * ${setpoint_delta_c})) * ${gas_eur_m3})",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -3632,7 +3632,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(((((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d])),1))) * (sum(clamp_min(${heating_reference_c} - last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m]),0)) / 24)) + 2 * ${hotwater_m3_day})) and on() ((min(last_over_time(weather_up{job=\"weather-prometheus-exporter\"}[30m])) == 1) and on() ((time() - max(last_over_time(weather_last_success_timestamp_seconds{job=\"weather-prometheus-exporter\"}[30m]))) < 2100) and on() (count(last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m])) == 48))",
+          "expr": "(((((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg(avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d]))),1))) * (sum(clamp_min(${heating_reference_c} - last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m]),0)) / 24)) + 2 * ${hotwater_m3_day})) and on() ((min(last_over_time(weather_up{job=\"weather-prometheus-exporter\"}[30m])) == 1) and on() ((time() - max(last_over_time(weather_last_success_timestamp_seconds{job=\"weather-prometheus-exporter\"}[30m]))) < 2100) and on() (count(last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m])) == 48))",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -3682,7 +3682,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d])),1))) * (sum(clamp_min((${heating_reference_c} + ${setpoint_delta_c}) - last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m]),0) - clamp_min(${heating_reference_c} - last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m]),0)) / 24)) and on() ((min(last_over_time(weather_up{job=\"weather-prometheus-exporter\"}[30m])) == 1) and on() ((time() - max(last_over_time(weather_last_success_timestamp_seconds{job=\"weather-prometheus-exporter\"}[30m]))) < 2100) and on() (count(last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m])) == 48))",
+          "expr": "(((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg(avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d]))),1))) * (sum(clamp_min((${heating_reference_c} + ${setpoint_delta_c}) - last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m]),0) - clamp_min(${heating_reference_c} - last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m]),0)) / 24)) and on() ((min(last_over_time(weather_up{job=\"weather-prometheus-exporter\"}[30m])) == 1) and on() ((time() - max(last_over_time(weather_last_success_timestamp_seconds{job=\"weather-prometheus-exporter\"}[30m]))) < 2100) and on() (count(last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m])) == 48))",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -3732,7 +3732,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "((((((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d])),1))) * (sum(clamp_min(${heating_reference_c} - last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m]),0)) / 24)) + 2 * ${hotwater_m3_day})) * ${gas_eur_m3}) and on() ((min(last_over_time(weather_up{job=\"weather-prometheus-exporter\"}[30m])) == 1) and on() ((time() - max(last_over_time(weather_last_success_timestamp_seconds{job=\"weather-prometheus-exporter\"}[30m]))) < 2100) and on() (count(last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m])) == 48))",
+          "expr": "((((((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg(avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d]))),1))) * (sum(clamp_min(${heating_reference_c} - last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m]),0)) / 24)) + 2 * ${hotwater_m3_day})) * ${gas_eur_m3}) and on() ((min(last_over_time(weather_up{job=\"weather-prometheus-exporter\"}[30m])) == 1) and on() ((time() - max(last_over_time(weather_last_success_timestamp_seconds{job=\"weather-prometheus-exporter\"}[30m]))) < 2100) and on() (count(last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m])) == 48))",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
