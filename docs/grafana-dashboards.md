@@ -30,17 +30,15 @@ The EV panels require `weather_up=1`, successful target scraping, last successfu
 ## Home Energy Monthly Insights
 
 The dedicated [Home Energy Monthly Insights](../platform/observability/grafana/dashboards/home/home-energy-monthly.json)
-dashboard (UID `home-energy-monthly`) is an additional, GitOps-provisioned
-view in the Home folder, separate from the existing diagnostics and Usage & Costs dashboard.
-It provides four month-by-month **bar charts**, two clear multi-column monthly
-tables and a climate/heating context section. A table **never** exposes the
-number of scraped samples as if it were gas consumption.
-
-Data comes from existing DSMR P1, GoodWe, Shelly, Daikin and Open-Meteo metrics.
-No exporters, external endpoints or secrets are added. Cost variables default
-to zero **as unconfigured placeholders**, not claims about the user's contract.
-See [monthly billing and energy model](home-energy-monthly-insights.md) for formulas,
-data quality constraints, 2026/2027 billing caveats and validation steps.
+dashboard (UID `home-energy-monthly`) is a compact six-calendar-month view.
+It shows monthly gas/PV/cost bars, a stacked electricity chart with a total
+household-use line, a three-source temperature graph, two monthly detail
+tables and a collapsed heating-scenario row. Tariffs reuse the technical
+dashboard's illustrative defaults and all inputs live in Grafana's
+Controls menu. The private room selector starts unconfigured and can be
+retained in a private bookmark. The existing diagnostic dashboards are
+unchanged. See [monthly billing and energy model](home-energy-monthly-insights.md)
+for configuration and accuracy limits.
 
 ## Home Energy Usage & Costs
 
