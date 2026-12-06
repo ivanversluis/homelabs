@@ -2563,13 +2563,13 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "### Calendar months and heating insights\n\nTables below compare **hourly-sampled** meter register differences grouped by local calendar month, not rolling 30-day values. The first/last sampling hour can be incomplete. For supplier reconciliation, select **Last month** in the existing period KPI section above; that uses the original boundary-register queries. The sample-count column helps spot missing history.\n\nRoom telemetry is selectable from the **Shelly device** variable; choose the living-room device. Daikin and Open-Meteo are outdoor temperature references, not the living-room thermostat.\n\n**Heating estimates are experiments, not predictive billing:** the 30-day gas total includes bathing and other hot water; the editable hot-water baseline, reference temperature and setpoint increase are assumptions. Forecasts use only 48 hourly weather points and require a fresh, complete source. Results are *not* a fitted building-physics model or a replacement for measured comparisons."
+        "content": "### Calendar months and heating insights\n\nTables below compare **hourly-sampled** meter register differences grouped by local calendar month (a rolling 12-month query window; first and current months may be incomplete), not rolling 30-day values. The first/last sampling hour can be incomplete. For supplier reconciliation, select **Last month** in the existing period KPI section above; that uses the original boundary-register queries. The sample-count column helps spot missing history.\n\nRoom telemetry is selectable from the **Shelly device** variable; choose the living-room device. Daikin and Open-Meteo are outdoor temperature references, not the living-room thermostat.\n\n**Heating estimates are experiments, not predictive billing:** the 30-day gas total includes bathing and other hot water; the editable hot-water baseline, reference temperature and setpoint increase are assumptions. Forecasts use only 48 hourly weather points and require a fresh, complete source. Results are *not* a fitted building-physics model or a replacement for measured comparisons.\n\n**Important:** A change in the meter register within the first hour of a calendar month can be missed; historical gaps can bias the difference. These month tables are for trends, **not exact settlement**. Use selected-month KPI at the top to reconcile exact period boundaries and validate with utility statement. Fixed daily charges and supplier-specific netting are not included in the monthly variable cost tables."
       }
     },
     {
       "id": 201,
       "type": "row",
-      "title": "Calendar month comparisons · approximate hourly samples",
+      "title": "Calendar-month comparisons · sampled, approximate",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -2629,7 +2629,7 @@
           }
         ]
       },
-      "timeFrom": "now-11M/M",
+      "timeFrom": "12M",
       "maxDataPoints": 12000,
       "transformations": [
         {
@@ -2690,7 +2690,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(last_over_time((dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}) + (dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"})[15m]))",
+          "expr": "(sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -2722,7 +2722,7 @@
           }
         ]
       },
-      "timeFrom": "now-11M/M",
+      "timeFrom": "12M",
       "maxDataPoints": 12000,
       "transformations": [
         {
@@ -2783,7 +2783,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(last_over_time((dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}) + (dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"})[15m]))",
+          "expr": "(sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -2815,7 +2815,7 @@
           }
         ]
       },
-      "timeFrom": "now-11M/M",
+      "timeFrom": "12M",
       "maxDataPoints": 12000,
       "transformations": [
         {
@@ -2908,7 +2908,7 @@
           }
         ]
       },
-      "timeFrom": "now-11M/M",
+      "timeFrom": "12M",
       "maxDataPoints": 12000,
       "transformations": [
         {
@@ -3001,7 +3001,7 @@
           }
         ]
       },
-      "timeFrom": "now-11M/M",
+      "timeFrom": "12M",
       "maxDataPoints": 12000,
       "transformations": [
         {
@@ -3087,7 +3087,7 @@
           "show": false
         }
       },
-      "timeFrom": "now-11M/M",
+      "timeFrom": "12M",
       "maxDataPoints": 12000,
       "transformations": [
         {
@@ -3137,7 +3137,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 93,
+        "y": 103,
         "w": 24,
         "h": 1
       },
@@ -3150,7 +3150,7 @@
       "description": "Select one living-room sensor. All averages all Shelly sensors.",
       "gridPos": {
         "x": 0,
-        "y": 94,
+        "y": 104,
         "w": 6,
         "h": 4
       },
@@ -3200,7 +3200,7 @@
       "description": "Select one living-room sensor.",
       "gridPos": {
         "x": 6,
-        "y": 94,
+        "y": 104,
         "w": 6,
         "h": 4
       },
@@ -3250,7 +3250,7 @@
       "description": "Weather station, not the Daikin sensor; verify station location.",
       "gridPos": {
         "x": 12,
-        "y": 94,
+        "y": 104,
         "w": 6,
         "h": 4
       },
@@ -3300,7 +3300,7 @@
       "description": "Compare with Open-Meteo to spot sensor drift or microclimate effects.",
       "gridPos": {
         "x": 18,
-        "y": 94,
+        "y": 104,
         "w": 6,
         "h": 4
       },
@@ -3350,7 +3350,7 @@
       "description": "Selected Shelly versus weather and Daikin (three separate sensors).",
       "gridPos": {
         "x": 0,
-        "y": 98,
+        "y": 108,
         "w": 24,
         "h": 8
       },
@@ -3420,7 +3420,7 @@
       "description": "Proxy for heating load using daily mean outdoor temperature and editable indoor reference; not calibrated HDD and not a calendar day.",
       "gridPos": {
         "x": 0,
-        "y": 106,
+        "y": 116,
         "w": 12,
         "h": 8
       },
@@ -3464,7 +3464,7 @@
       "description": "Daily rolling gas volume includes domestic hot water; compare visually with the temperature chart. Does not distinguish central heating from bathing.",
       "gridPos": {
         "x": 12,
-        "y": 106,
+        "y": 116,
         "w": 12,
         "h": 8
       },
@@ -3508,7 +3508,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 114,
+        "y": 124,
         "w": 24,
         "h": 1
       },
@@ -3521,7 +3521,7 @@
       "description": "Illustrative linear heat-loss estimate using rolling 30-day gas, assumed DHW, and 30d mean outdoor temperature. Not a real measured thermostat A/B test.",
       "gridPos": {
         "x": 0,
-        "y": 115,
+        "y": 125,
         "w": 8,
         "h": 4
       },
@@ -3571,7 +3571,7 @@
       "description": "Variable gas cost only; no fixed charges. Model accuracy not validated.",
       "gridPos": {
         "x": 8,
-        "y": 115,
+        "y": 125,
         "w": 8,
         "h": 4
       },
@@ -3621,7 +3621,7 @@
       "description": "Only when 48 forecast horizons and fresh API data are available. Based on past 30 days, not a fitted thermostat model.",
       "gridPos": {
         "x": 16,
-        "y": 115,
+        "y": 125,
         "w": 8,
         "h": 4
       },
@@ -3671,7 +3671,7 @@
       "description": "Heating-only difference, using 48 forecast hourly temperatures; non-heating gas assumed unchanged.",
       "gridPos": {
         "x": 0,
-        "y": 119,
+        "y": 129,
         "w": 12,
         "h": 4
       },
@@ -3721,7 +3721,7 @@
       "description": "Variable gas costs only; forecasts unavailable on stale or incomplete 48-hour weather data.",
       "gridPos": {
         "x": 12,
-        "y": 119,
+        "y": 129,
         "w": 12,
         "h": 4
       },
@@ -3763,6 +3763,192 @@
         "textMode": "auto",
         "colorMode": "value"
       }
+    },
+    {
+      "id": 208,
+      "title": "Solar used locally by month (estimated kWh)",
+      "type": "table",
+      "description": "Estimated self-consumption = GoodWe PV total minus DSMR exported energy, grouped by calendar month. Assumes the same single site and no battery; hourly sample edges can differ from exact monthly boundaries.",
+      "gridPos": {
+        "x": 0,
+        "y": 93,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) - sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "table",
+          "instant": false,
+          "range": true,
+          "interval": "1h",
+          "intervalFactor": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwh",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ]
+      },
+      "timeFrom": "12M",
+      "maxDataPoints": 12000,
+      "transformations": [
+        {
+          "id": "formatTime",
+          "options": {
+            "outputFormat": "YYYY-MM",
+            "timeField": "Time",
+            "timezone": "Europe/Amsterdam",
+            "useTimezone": true
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "Time": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Value": {
+                "aggregations": [
+                  "difference",
+                  "count"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 209,
+      "title": "Net grid electricity by month (kWh)",
+      "type": "table",
+      "description": "Import minus export; not equivalent to supplier-billed kWh under 2026 saldering, and not a 2027 settlement calculation.",
+      "gridPos": {
+        "x": 12,
+        "y": 93,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "table",
+          "instant": false,
+          "range": true,
+          "interval": "1h",
+          "intervalFactor": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwh",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ]
+      },
+      "timeFrom": "12M",
+      "maxDataPoints": 12000,
+      "transformations": [
+        {
+          "id": "formatTime",
+          "options": {
+            "outputFormat": "YYYY-MM",
+            "timeField": "Time",
+            "timezone": "Europe/Amsterdam",
+            "useTimezone": true
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "Time": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Value": {
+                "aggregations": [
+                  "difference",
+                  "count"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }
