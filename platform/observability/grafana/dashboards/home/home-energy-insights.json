@@ -141,6 +141,67 @@
         "options": [],
         "hide": 0,
         "skipUrlSync": false
+      },
+      {
+        "name": "shelly_device_id",
+        "label": "Living-room Shelly (select device)",
+        "description": "Select the living-room sensor; All means the average of all devices, not a room measurement.",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": "label_values(shelly_temperature_celsius, device_id)",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "multi": false,
+        "includeAll": true,
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "heating_reference_c",
+        "label": "Indoor reference °C",
+        "description": "Baseline room temperature for the simplified weather-normalization model",
+        "type": "textbox",
+        "query": "18",
+        "current": {
+          "text": "18",
+          "value": "18"
+        },
+        "options": [],
+        "hide": 0,
+        "skipUrlSync": false
+      },
+      {
+        "name": "hotwater_m3_day",
+        "label": "DHW baseline m³/day",
+        "description": "Illustrative non-heating gas usage. Calibrate with summertime gas consumption; not measured.",
+        "type": "textbox",
+        "query": "0.5",
+        "current": {
+          "text": "0.5",
+          "value": "0.5"
+        },
+        "options": [],
+        "hide": 0,
+        "skipUrlSync": false
+      },
+      {
+        "name": "setpoint_delta_c",
+        "label": "Higher setting (°C)",
+        "description": "Difference in indoor thermostat setpoint to compare",
+        "type": "textbox",
+        "query": "0.5",
+        "current": {
+          "text": "0.5",
+          "value": "0.5"
+        },
+        "options": [],
+        "hide": 0,
+        "skipUrlSync": false
       }
     ]
   },
@@ -2487,6 +2548,1220 @@
           "values": false
         },
         "textMode": "auto"
+      }
+    },
+    {
+      "id": 200,
+      "title": "Monthly and heating guide",
+      "type": "text",
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 24,
+        "h": 6
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### Calendar months and heating insights\n\nTables below compare **hourly-sampled** meter register differences grouped by local calendar month, not rolling 30-day values. The first/last sampling hour can be incomplete. For supplier reconciliation, select **Last month** in the existing period KPI section above; that uses the original boundary-register queries. The sample-count column helps spot missing history.\n\nRoom telemetry is selectable from the **Shelly device** variable; choose the living-room device. Daikin and Open-Meteo are outdoor temperature references, not the living-room thermostat.\n\n**Heating estimates are experiments, not predictive billing:** the 30-day gas total includes bathing and other hot water; the editable hot-water baseline, reference temperature and setpoint increase are assumptions. Forecasts use only 48 hourly weather points and require a fresh, complete source. Results are *not* a fitted building-physics model or a replacement for measured comparisons."
+      }
+    },
+    {
+      "id": 201,
+      "type": "row",
+      "title": "Calendar month comparisons · approximate hourly samples",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 62,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 202,
+      "title": "Gas by month (m³)",
+      "type": "table",
+      "description": "Approximation from hourly register samples grouped by Europe/Amsterdam calendar month. The first and last hourly readings may miss up to ~1 hour at the boundaries; verify a selected full calendar month with the existing exact boundary KPI. Count is the number of available hourly samples.",
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m]))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "table",
+          "instant": false,
+          "range": true,
+          "interval": "1h",
+          "intervalFactor": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m3",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ]
+      },
+      "timeFrom": "now-11M/M",
+      "maxDataPoints": 12000,
+      "transformations": [
+        {
+          "id": "formatTime",
+          "options": {
+            "outputFormat": "YYYY-MM",
+            "timeField": "Time",
+            "timezone": "Europe/Amsterdam",
+            "useTimezone": true
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "Time": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Value": {
+                "aggregations": [
+                  "difference",
+                  "count"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 203,
+      "title": "Electricity imported by month (kWh)",
+      "type": "table",
+      "description": "Approximation from hourly register samples grouped by Europe/Amsterdam calendar month. The first and last hourly readings may miss up to ~1 hour at the boundaries; verify a selected full calendar month with the existing exact boundary KPI. Count is the number of available hourly samples.",
+      "gridPos": {
+        "x": 12,
+        "y": 63,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(last_over_time((dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}) + (dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"})[15m]))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "table",
+          "instant": false,
+          "range": true,
+          "interval": "1h",
+          "intervalFactor": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwh",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ]
+      },
+      "timeFrom": "now-11M/M",
+      "maxDataPoints": 12000,
+      "transformations": [
+        {
+          "id": "formatTime",
+          "options": {
+            "outputFormat": "YYYY-MM",
+            "timeField": "Time",
+            "timezone": "Europe/Amsterdam",
+            "useTimezone": true
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "Time": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Value": {
+                "aggregations": [
+                  "difference",
+                  "count"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 204,
+      "title": "Electricity exported by month (kWh)",
+      "type": "table",
+      "description": "Approximation from hourly register samples grouped by Europe/Amsterdam calendar month. The first and last hourly readings may miss up to ~1 hour at the boundaries; verify a selected full calendar month with the existing exact boundary KPI. Count is the number of available hourly samples.",
+      "gridPos": {
+        "x": 0,
+        "y": 73,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(last_over_time((dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}) + (dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"})[15m]))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "table",
+          "instant": false,
+          "range": true,
+          "interval": "1h",
+          "intervalFactor": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwh",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ]
+      },
+      "timeFrom": "now-11M/M",
+      "maxDataPoints": 12000,
+      "transformations": [
+        {
+          "id": "formatTime",
+          "options": {
+            "outputFormat": "YYYY-MM",
+            "timeField": "Time",
+            "timezone": "Europe/Amsterdam",
+            "useTimezone": true
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "Time": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Value": {
+                "aggregations": [
+                  "difference",
+                  "count"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 205,
+      "title": "Solar generated by month (kWh)",
+      "type": "table",
+      "description": "Approximation from hourly register samples grouped by Europe/Amsterdam calendar month. The first and last hourly readings may miss up to ~1 hour at the boundaries; verify a selected full calendar month with the existing exact boundary KPI. Count is the number of available hourly samples.",
+      "gridPos": {
+        "x": 12,
+        "y": 73,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m]))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "table",
+          "instant": false,
+          "range": true,
+          "interval": "1h",
+          "intervalFactor": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwh",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ]
+      },
+      "timeFrom": "now-11M/M",
+      "maxDataPoints": 12000,
+      "transformations": [
+        {
+          "id": "formatTime",
+          "options": {
+            "outputFormat": "YYYY-MM",
+            "timeField": "Time",
+            "timezone": "Europe/Amsterdam",
+            "useTimezone": true
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "Time": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Value": {
+                "aggregations": [
+                  "difference",
+                  "count"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 206,
+      "title": "Variable gas cost by month (estimated €)",
+      "type": "table",
+      "description": "Approximation from hourly register samples grouped by Europe/Amsterdam calendar month. The first and last hourly readings may miss up to ~1 hour at the boundaries; verify a selected full calendar month with the existing exact boundary KPI. Count is the number of available hourly samples.",
+      "gridPos": {
+        "x": 0,
+        "y": 83,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) * ${gas_eur_m3})",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "table",
+          "instant": false,
+          "range": true,
+          "interval": "1h",
+          "intervalFactor": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ]
+      },
+      "timeFrom": "now-11M/M",
+      "maxDataPoints": 12000,
+      "transformations": [
+        {
+          "id": "formatTime",
+          "options": {
+            "outputFormat": "YYYY-MM",
+            "timeField": "Time",
+            "timezone": "Europe/Amsterdam",
+            "useTimezone": true
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "Time": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Value": {
+                "aggregations": [
+                  "difference",
+                  "count"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 207,
+      "title": "Variable electricity net cost by month (estimated €)",
+      "type": "table",
+      "description": "Illustrative import charges minus feed-in credits, not supplier settlement. Fixed/day costs and feed-in fees are excluded; from Jan 2027 the 2026 netting assumption is not valid.",
+      "gridPos": {
+        "x": 12,
+        "y": 83,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t1_eur_kwh}) + (sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t2_eur_kwh}) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t1_eur_kwh}) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t2_eur_kwh}))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "table",
+          "instant": false,
+          "range": true,
+          "interval": "1h"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false
+        }
+      },
+      "timeFrom": "now-11M/M",
+      "maxDataPoints": 12000,
+      "transformations": [
+        {
+          "id": "formatTime",
+          "options": {
+            "outputFormat": "YYYY-MM",
+            "timeField": "Time",
+            "timezone": "Europe/Amsterdam",
+            "useTimezone": true
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "Time": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Value": {
+                "aggregations": [
+                  "difference",
+                  "count"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 210,
+      "type": "row",
+      "title": "Home climate · explain heating demand",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 93,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 211,
+      "title": "Living-room Shelly temp (24h average)",
+      "type": "stat",
+      "description": "Select one living-room sensor. All averages all Shelly sensors.",
+      "gridPos": {
+        "x": 0,
+        "y": 94,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg(avg_over_time(shelly_temperature_celsius{job=\"shelly-prometheus-exporter\",device_id=~\"$shelly_device_id\"}[24h]))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 212,
+      "title": "Shelly humidity (24h average)",
+      "type": "stat",
+      "description": "Select one living-room sensor.",
+      "gridPos": {
+        "x": 6,
+        "y": 94,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg(avg_over_time(shelly_humidity_percent{job=\"shelly-prometheus-exporter\",device_id=~\"$shelly_device_id\"}[24h]))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 213,
+      "title": "Open-Meteo outside (24h avg)",
+      "type": "stat",
+      "description": "Weather station, not the Daikin sensor; verify station location.",
+      "gridPos": {
+        "x": 12,
+        "y": 94,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[24h])",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 214,
+      "title": "Daikin outside (24h avg)",
+      "type": "stat",
+      "description": "Compare with Open-Meteo to spot sensor drift or microclimate effects.",
+      "gridPos": {
+        "x": 18,
+        "y": 94,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg(avg_over_time(daikin_outdoor_temperature_celsius{job=\"daikin-prometheus-exporter\"}[24h]))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 215,
+      "title": "Indoor and outdoor temperature history",
+      "type": "timeseries",
+      "description": "Selected Shelly versus weather and Daikin (three separate sensors).",
+      "gridPos": {
+        "x": 0,
+        "y": 98,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg(shelly_temperature_celsius{job=\"shelly-prometheus-exporter\",device_id=~\"$shelly_device_id\"})",
+          "legendFormat": "Living room / selected Shelly",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "interval": ""
+        },
+        {
+          "refId": "B",
+          "expr": "weather_temperature_celsius{job=\"weather-prometheus-exporter\"}",
+          "legendFormat": "Open-Meteo outdoor",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "interval": ""
+        },
+        {
+          "refId": "C",
+          "expr": "avg(daikin_outdoor_temperature_celsius{job=\"daikin-prometheus-exporter\"})",
+          "legendFormat": "Daikin outdoor",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "interval": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 216,
+      "title": "Heating-degree index · rolling 24h",
+      "type": "timeseries",
+      "description": "Proxy for heating load using daily mean outdoor temperature and editable indoor reference; not calibrated HDD and not a calendar day.",
+      "gridPos": {
+        "x": 0,
+        "y": 106,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "clamp_min(${heating_reference_c} - avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[24h]),0)",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "interval": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 217,
+      "title": "Gas vs outdoor temperature · rolling 24h",
+      "type": "timeseries",
+      "description": "Daily rolling gas volume includes domestic hot water; compare visually with the temperature chart. Does not distinguish central heating from bathing.",
+      "gridPos": {
+        "x": 12,
+        "y": 106,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 1d)))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "interval": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m3",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 220,
+      "type": "row",
+      "title": "What-if · +0.5°C and 48-hour temperature forecast",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 114,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 221,
+      "title": "Extra gas / 30d at higher setpoint (rough)",
+      "type": "stat",
+      "description": "Illustrative linear heat-loss estimate using rolling 30-day gas, assumed DHW, and 30d mean outdoor temperature. Not a real measured thermostat A/B test.",
+      "gridPos": {
+        "x": 0,
+        "y": 115,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d])),1)) * (30 * ${setpoint_delta_c}))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m3",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 222,
+      "title": "Extra cost / 30d at higher setpoint (rough)",
+      "type": "stat",
+      "description": "Variable gas cost only; no fixed charges. Model accuracy not validated.",
+      "gridPos": {
+        "x": 8,
+        "y": 115,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d])),1)) * (30 * ${setpoint_delta_c})) * ${gas_eur_m3})",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 223,
+      "title": "Forecast gas next 48h (rough)",
+      "type": "stat",
+      "description": "Only when 48 forecast horizons and fresh API data are available. Based on past 30 days, not a fitted thermostat model.",
+      "gridPos": {
+        "x": 16,
+        "y": 115,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(((((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d])),1))) * (sum(clamp_min(${heating_reference_c} - last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m]),0)) / 24)) + 2 * ${hotwater_m3_day})) and on() ((min(last_over_time(weather_up{job=\"weather-prometheus-exporter\"}[30m])) == 1) and on() ((time() - max(last_over_time(weather_last_success_timestamp_seconds{job=\"weather-prometheus-exporter\"}[30m]))) < 2100) and on() (count(last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m])) == 48))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m3",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 224,
+      "title": "Extra gas next 48h at higher setpoint (rough)",
+      "type": "stat",
+      "description": "Heating-only difference, using 48 forecast hourly temperatures; non-heating gas assumed unchanged.",
+      "gridPos": {
+        "x": 0,
+        "y": 119,
+        "w": 12,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d])),1))) * (sum(clamp_min((${heating_reference_c} + ${setpoint_delta_c}) - last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m]),0) - clamp_min(${heating_reference_c} - last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m]),0)) / 24)) and on() ((min(last_over_time(weather_up{job=\"weather-prometheus-exporter\"}[30m])) == 1) and on() ((time() - max(last_over_time(weather_last_success_timestamp_seconds{job=\"weather-prometheus-exporter\"}[30m]))) < 2100) and on() (count(last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m])) == 48))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m3",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 225,
+      "title": "Forecast gas costs next 48h (rough)",
+      "type": "stat",
+      "description": "Variable gas costs only; forecasts unavailable on stale or incomplete 48-hour weather data.",
+      "gridPos": {
+        "x": 12,
+        "y": 119,
+        "w": 12,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((((((clamp_min(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset 30d))) - 30 * ${hotwater_m3_day}),0) / clamp_min(30 * (${heating_reference_c} - avg_over_time(weather_temperature_celsius{job=\"weather-prometheus-exporter\"}[30d])),1))) * (sum(clamp_min(${heating_reference_c} - last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m]),0)) / 24)) + 2 * ${hotwater_m3_day})) * ${gas_eur_m3}) and on() ((min(last_over_time(weather_up{job=\"weather-prometheus-exporter\"}[30m])) == 1) and on() ((time() - max(last_over_time(weather_last_success_timestamp_seconds{job=\"weather-prometheus-exporter\"}[30m]))) < 2100) and on() (count(last_over_time(weather_forecast_temperature_celsius{job=\"weather-prometheus-exporter\"}[30m])) == 48))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value"
       }
     }
   ]
