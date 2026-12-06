@@ -31,11 +31,13 @@ The EV panels require `weather_up=1`, successful target scraping, last successfu
 
 The dedicated [Home Energy Monthly Insights](../platform/observability/grafana/dashboards/home/home-energy-monthly.json)
 dashboard (UID `home-energy-monthly`) is a compact six-calendar-month view.
-It shows monthly gas/PV/cost bars, a stacked electricity chart with a total
-household-use line, a three-source temperature graph, two monthly detail
-tables and a collapsed heating-scenario row. Tariffs reuse the technical
-dashboard's illustrative defaults and all inputs live in Grafana's
-Controls menu. The private room selector starts unconfigured and can be
+It shows six observed-period totals, four monthly bar charts (including
+total household use and estimated costs), a three-source temperature graph
+with cold/warm background bands, and two monthly detail tables with totals.
+The KPI cards use the first and last available hourly samples, so a missing
+reading at the start of a long period does not blank otherwise available data.
+Tariffs reuse the technical dashboard's illustrative defaults and all inputs
+live in Grafana's Controls menu. The private room selector starts unconfigured and can be
 retained in a private bookmark. The existing diagnostic dashboards are
 unchanged. See [monthly billing and energy model](home-energy-monthly-insights.md)
 for configuration and accuracy limits.
