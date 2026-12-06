@@ -41,6 +41,7 @@ def expand(expr, values=None):
               'heating_reference_c': '20', 'hotwater_m3_day': '0.5',
               'setpoint_delta_c': '0.5', 'gas_supply_eur_day': '0',
               'gas_network_eur_day': '0', 'elec_supply_eur_day': '0',
+              'fixed_cost_detail': '0',
               'elec_network_eur_day': '0', 'tax_reduction_eur_day': '0',
               **(values or {})}
     # Consume the entire Grafana interpolation, including date:seconds.
@@ -112,27 +113,36 @@ assert 'weather_forecast_temperature_celsius' in energy_panels[223]['targets'][0
 assert 'weather_up' in energy_panels[223]['targets'][0]['expr']
 assert 'gas_eur_m3' in energy_panels[8]['targets'][0]['expr']
 assert '__range_s' in energy_panels[9]['targets'][0]['expr']
-# Separate energy management dashboard with legible monthly bars and a pivoted
-# monthly billing-like ledger. Diff measures usage; count is not an energy unit.
+# Lean monthly energy dashboard: visible data, private room selection and tariff controls.
 monthly = dashboards['home-energy-monthly']
 assert monthly['timezone'] == 'Europe/Amsterdam'
-assert monthly['time'] == {'from': 'now-11M/M', 'to': 'now'}
-monthly_panels = {p['id']: p for p in monthly['panels']}
+assert monthly['time'] == {'from': 'now-5M/M', 'to': 'now'}
+monthly_panels = {p['id']: p for p in panels(monthly)}
 assert monthly['uid'] != energy['uid']
-assert sum(p['type'] == 'barchart' for p in monthly['panels']) == 4
+assert set(monthly_panels) == {21, 22, 23, 24, 31, 32, 40, 45, 46, 47, 56}
+assert monthly_panels[40]['collapsed'] is True
+assert sum(p['type'] == 'barchart' for p in monthly['panels']) == 3
+assert sum(p['type'] == 'timeseries' for p in monthly['panels']) == 2
 assert sum(p['type'] == 'table' for p in monthly['panels']) == 2
-assert monthly_panels[31]['title'].startswith('Maandoverzicht')
-assert monthly_panels[32]['title'].startswith('Indicatieve energierekening')
-assert len(monthly['templating']['list']) == 15
-assert all(v['current']['value'] == '0' for v in monthly['templating']['list'] if v['name'] in
-  ('gas_eur_m3','elec_t1_eur_kwh','elec_t2_eur_kwh','gas_supply_eur_day','tax_reduction_eur_day'))
+monthly_vars = {v['name']: v for v in monthly['templating']['list']}
+assert all(v['hide'] == 3 for v in monthly_vars.values()), 'Use Grafana Controls menu'
+assert all(v['skipUrlSync'] for n, v in monthly_vars.items() if n != 'shelly_device_id')
+room = monthly_vars['shelly_device_id']
+assert room['allValue'] == '__unconfigured_room__'
+assert room['current']['value'] == '$__all'
+assert room['skipUrlSync'] is False
+for name in ('gas_eur_m3', 'elec_t1_eur_kwh', 'elec_t2_eur_kwh', 'credit_t1_eur_kwh',
+             'credit_t2_eur_kwh', 'feedin_fee_eur_kwh', 'gas_fixed_eur_day', 'elec_fixed_eur_day'):
+    assert monthly_vars[name]['current']['value'] == energy_vars[name]['current']['value']
+    assert monthly_vars[name]['query'] == energy_vars[name]['query']
+assert monthly_vars['fixed_cost_detail']['current']['value'] == '0'
 for chart_id in [21, 22, 23, 24, 31, 32]:
     panel = monthly_panels[chart_id]
     assert panel['targets'][0]['range'] and not panel['targets'][0]['instant']
     assert panel['targets'][0]['format'] == 'table'
     assert panel['targets'][0]['interval'] == '1h'
     assert 'label_replace(' in panel['targets'][0]['expr']
-    assert [t['id'] for t in panel['transformations']] == [
+    assert [t['id'] for t in panel['transformations'][:6]] == [
         'merge', 'formatTime', 'groupBy', 'groupingToMatrix', 'organize', 'sortBy']
     assert panel['transformations'][1]['options']['timezone'] == 'Europe/Amsterdam'
     grouped = panel['transformations'][2]['options']['fields']
@@ -142,15 +152,35 @@ for chart_id in [21, 22, 23, 24, 31, 32]:
     assert panel['transformations'][4]['options']['renameByName'] == {'Time\\bill_item': 'Maand'}
     assert panel['transformations'][3]['options']['rowField'] == 'Time'
     assert panel['transformations'][3]['options']['columnField'] == 'bill_item'
-    assert panel['type'] in ['barchart', 'table']
     assert 'count' not in str(panel['transformations']).lower()
+electricity = monthly_panels[22]
+assert electricity['type'] == 'timeseries'
+assert electricity['transformations'][-1]['options']['conversions'] == [{
+    'targetField': 'Maand', 'destinationType': 'time', 'dateFormat': 'YYYY-MM',
+    'timezone': 'Europe/Amsterdam'}]
+assert electricity['fieldConfig']['defaults']['custom']['drawStyle'] == 'bars'
+line = next(o for o in electricity['fieldConfig']['overrides']
+            if o['matcher']['options'] == 'Totaal woningverbruik (kWh)')
+assert any(p['id'] == 'custom.drawStyle' and p['value'] == 'line' for p in line['properties'])
+assert any(p['id'] == 'custom.stacking' and p['value']['mode'] == 'none' for p in line['properties'])
 assert 'dsmr_gas_total_m3' in monthly_panels[31]['targets'][0]['expr']
 assert 'dsmr_electricity_import_total_kwh_tariff_2' in monthly_panels[31]['targets'][0]['expr']
 assert 'goodwe_total_generation_kwh' in monthly_panels[31]['targets'][0]['expr']
 assert 'feedin_fee_eur_kwh' in monthly_panels[32]['targets'][0]['expr']
 assert 'tax_reduction_eur_day' in monthly_panels[32]['targets'][0]['expr']
+assert 'fixed_cost_detail' in monthly_panels[32]['targets'][0]['expr']
+climate = monthly_panels[56]['targets']
+assert len(climate) == 3 and all(t['range'] and not t['instant'] for t in climate)
+assert '${shelly_device_id:regex}' in climate[0]['expr']
+assert 'daikin_outdoor_temperature_celsius' in climate[1]['expr']
+assert 'weather_temperature_celsius' in climate[2]['expr']
+assert '[30m]' in climate[2]['expr']
 assert '/d/home-energy-monthly' in paths['homelab-overview'].read_text()
 assert 'grafana-dashboard-home-energy-monthly' in str(read_yaml(BASE / 'kustomization.yaml'))
+assert all(not l['includeVars'] for l in monthly['links'])
+monthly_nav = next(l for l in dashboards['homelab-overview']['links']
+                   if l['url'] == '/d/home-energy-monthly')
+assert not monthly_nav['keepTime'] and not monthly_nav['includeVars']
 
 assert '/d/home-energy-insights' in paths['homelab-overview'].read_text()
 assert 'grafana-dashboard-home-energy-insights' in read_yaml(BASE / 'kustomization.yaml').__str__()
@@ -228,7 +258,7 @@ for volume in spec['volumes']:
                     'kustomize.toolkit.fluxcd.io/substitute') == 'disabled', (
                     'Monthly dashboard contains Grafana dollar interpolation'
                 )
-                assert '${__from:date:seconds}' in dashboard_json
+                assert '${shelly_device_id:regex}' in dashboard_json
                 assert '${gas_eur_m3}' in dashboard_json
             if uid == 'home-energy-insights':
                 # Flux is configured with strict postBuild substitution. Its
@@ -321,6 +351,44 @@ test_cases.append({'name': 'zero solar power has no self-consumption ratio', 'in
 test_cases.append({'name': 'missing telemetry stays missing', 'interval': '1m', 'input_series': [],
     'promql_expr_test': [{'expr': query('home-climate', 10), 'eval_time': '5m', 'exp_samples': []},
                          {'expr': query('k8s-workloads', 5), 'eval_time': '5m', 'exp_samples': []}]})
+# Synthetic meter registers: monthly chart arithmetic must represent total
+# household consumption, not net import, and export must be negative.
+monthly_meter_fixture = [
+    {'series': 'dsmr_electricity_import_total_kwh_tariff_1{job="dsmr-p1-prometheus-exporter"}', 'values': '100+2x5'},
+    {'series': 'dsmr_electricity_import_total_kwh_tariff_2{job="dsmr-p1-prometheus-exporter"}', 'values': '50+1x5'},
+    {'series': 'dsmr_electricity_export_total_kwh_tariff_1{job="dsmr-p1-prometheus-exporter"}', 'values': '20+1x5'},
+    {'series': 'dsmr_electricity_export_total_kwh_tariff_2{job="dsmr-p1-prometheus-exporter"}', 'values': '10+0x5'},
+    {'series': 'goodwe_total_generation_kwh{job="goodwe-prometheus-exporter"}', 'values': '80+3x5'},
+]
+def monthly_samples(values):
+    names = ['Afname (kWh)', 'Eigen zonnestroom (kWh)', 'Teruglevering (kWh)',
+             'Totaal woningverbruik (kWh)']
+    return [{'labels': '{bill_item="' + n + '"}', 'value': v}
+            for n, v in zip(names, values) if v is not None]
+
+test_cases.extend([
+    {'name': 'house demand equals grid import plus local PV; export is separate',
+     'interval': '1m', 'input_series': monthly_meter_fixture,
+     'promql_expr_test': [
+         {'expr': query('home-energy-monthly', 22), 'eval_time': '0m',
+          'exp_samples': monthly_samples((150, 50, -30, 200))},
+         {'expr': query('home-energy-monthly', 22), 'eval_time': '5m',
+          'exp_samples': monthly_samples((165, 60, -35, 225))}]},
+    {'name': 'missing PV does not turn household consumption into grid import',
+     'interval': '1m', 'input_series': monthly_meter_fixture[:-1],
+     'promql_expr_test': [
+         {'expr': query('home-energy-monthly', 22), 'eval_time': '5m',
+          'exp_samples': monthly_samples((165, None, -35, None))}]},
+    {'name': 'room graph selects one explicitly configured synthetic sensor',
+     'interval': '1m', 'input_series': [
+         {'series': 'shelly_temperature_celsius{job="shelly-prometheus-exporter",device_id="fixture-room"}', 'values': '20+0x5'},
+         {'series': 'shelly_temperature_celsius{job="shelly-prometheus-exporter",device_id="fixture-other"}', 'values': '25+0x5'}],
+     'promql_expr_test': [
+         check(query('home-energy-monthly', 56, values={'shelly_device_id': 'fixture-room'}), 20),
+         {'expr': query('home-energy-monthly', 56, values={'shelly_device_id': '__unconfigured_room__'}),
+          'eval_time': '5m', 'exp_samples': []}]},
+])
+
 # Validate charging recommendations against synthetic complete/partial forecasts
 # and independent freshness conditions. A 15-minute Prometheus scrape interval
 # uses the same 30-minute last_over_time windows as the dashboard.

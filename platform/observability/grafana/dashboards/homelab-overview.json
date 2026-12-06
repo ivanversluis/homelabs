@@ -469,8 +469,8 @@
       "title": "Monthly Energy Insights",
       "type": "link",
       "url": "/d/home-energy-monthly",
-      "includeVars": true,
-      "keepTime": true,
+      "includeVars": false,
+      "keepTime": false,
       "targetBlank": false,
       "icon": "dashboard"
     },
