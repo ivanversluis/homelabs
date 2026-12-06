@@ -39,7 +39,10 @@ def expand(expr, values=None):
               'elec_fixed_eur_day': '-0.13', 'gas_eur_m3': '1.59',
               'gas_fixed_eur_day': '1.04', 'shelly_device_id': '.*',
               'heating_reference_c': '20', 'hotwater_m3_day': '0.5',
-              'setpoint_delta_c': '0.5', **(values or {})}
+              'setpoint_delta_c': '0.5', 'gas_supply_eur_day': '0',
+              'gas_network_eur_day': '0', 'elec_supply_eur_day': '0',
+              'elec_network_eur_day': '0', 'tax_reduction_eur_day': '0',
+              **(values or {})}
     # Consume the entire Grafana interpolation, including date:seconds.
     # The old pattern only consumed ':date', leaving ':seconds}' for promtool.
     return re.sub(r'\$\{(\w+)(?::\w+)*\}|\$(\w+)', lambda m: values[m[1] or m[2]], expr)
@@ -109,6 +112,46 @@ assert 'weather_forecast_temperature_celsius' in energy_panels[223]['targets'][0
 assert 'weather_up' in energy_panels[223]['targets'][0]['expr']
 assert 'gas_eur_m3' in energy_panels[8]['targets'][0]['expr']
 assert '__range_s' in energy_panels[9]['targets'][0]['expr']
+# Separate energy management dashboard with legible monthly bars and a pivoted
+# monthly billing-like ledger. Diff measures usage; count is not an energy unit.
+monthly = dashboards['home-energy-monthly']
+assert monthly['timezone'] == 'Europe/Amsterdam'
+assert monthly['time'] == {'from': 'now-11M/M', 'to': 'now'}
+monthly_panels = {p['id']: p for p in monthly['panels']}
+assert monthly['uid'] != energy['uid']
+assert sum(p['type'] == 'barchart' for p in monthly['panels']) == 4
+assert sum(p['type'] == 'table' for p in monthly['panels']) == 2
+assert monthly_panels[31]['title'].startswith('Maandoverzicht')
+assert monthly_panels[32]['title'].startswith('Indicatieve energierekening')
+assert len(monthly['templating']['list']) == 15
+assert all(v['current']['value'] == '0' for v in monthly['templating']['list'] if v['name'] in
+  ('gas_eur_m3','elec_t1_eur_kwh','elec_t2_eur_kwh','gas_supply_eur_day','tax_reduction_eur_day'))
+for chart_id in [21, 22, 23, 24, 31, 32]:
+    panel = monthly_panels[chart_id]
+    assert panel['targets'][0]['range'] and not panel['targets'][0]['instant']
+    assert panel['targets'][0]['format'] == 'table'
+    assert panel['targets'][0]['interval'] == '1h'
+    assert 'label_replace(' in panel['targets'][0]['expr']
+    assert [t['id'] for t in panel['transformations']] == [
+        'merge', 'formatTime', 'groupBy', 'groupingToMatrix', 'organize', 'sortBy']
+    assert panel['transformations'][1]['options']['timezone'] == 'Europe/Amsterdam'
+    grouped = panel['transformations'][2]['options']['fields']
+    assert grouped['Value']['aggregations'] == ['diff']
+    assert grouped['bill_item']['operation'] == 'groupby'
+    assert panel['transformations'][3]['options']['valueField'] == 'Value (diff)'
+    assert panel['transformations'][4]['options']['renameByName'] == {'Time\\\\bill_item': 'Maand'}
+    assert panel['transformations'][3]['options']['rowField'] == 'Time'
+    assert panel['transformations'][3]['options']['columnField'] == 'bill_item'
+    assert panel['type'] in ['barchart', 'table']
+    assert 'count' not in str(panel['transformations']).lower()
+assert 'dsmr_gas_total_m3' in monthly_panels[31]['targets'][0]['expr']
+assert 'dsmr_electricity_import_total_kwh_tariff_2' in monthly_panels[31]['targets'][0]['expr']
+assert 'goodwe_total_generation_kwh' in monthly_panels[31]['targets'][0]['expr']
+assert 'feedin_fee_eur_kwh' in monthly_panels[32]['targets'][0]['expr']
+assert 'tax_reduction_eur_day' in monthly_panels[32]['targets'][0]['expr']
+assert '/d/home-energy-monthly' in paths['homelab-overview'].read_text()
+assert 'grafana-dashboard-home-energy-monthly' in str(read_yaml(BASE / 'kustomization.yaml'))
+
 assert '/d/home-energy-insights' in paths['homelab-overview'].read_text()
 assert 'grafana-dashboard-home-energy-insights' in read_yaml(BASE / 'kustomization.yaml').__str__()
 
@@ -180,6 +223,13 @@ for volume in spec['volumes']:
             dashboard_json = cm['data'][item['key']]
             dashboard = json.loads(dashboard_json)
             uid = dashboard['uid']
+            if uid == 'home-energy-monthly':
+                assert cm['metadata'].get('annotations', {}).get(
+                    'kustomize.toolkit.fluxcd.io/substitute') == 'disabled', (
+                    'Monthly dashboard contains Grafana dollar interpolation'
+                )
+                assert '${__from:date:seconds}' in dashboard_json
+                assert '${gas_eur_m3}' in dashboard_json
             if uid == 'home-energy-insights':
                 # Flux is configured with strict postBuild substitution. Its
                 # controller must preserve *all* Grafana ${...} expressions.

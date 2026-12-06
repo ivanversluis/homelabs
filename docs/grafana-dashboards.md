@@ -27,6 +27,21 @@ Two **rolling 24-hour** EV-weather opportunity gauges use the existing bounded h
 
 The EV panels require `weather_up=1`, successful target scraping, last successful external API poll within **35 minutes** and **24 horizon series in the latest effective scrape** per window. Completeness uses the most recent instant-vector count over 30 minutes *at an actual successful or failed scrape*: `(count(...) or vector(0)) and on() up{job="weather-prometheus-exporter"}` records **0** when an entire 24-hour window disappears, without inventing missing samples during the normal 15-minute scrape gap. The 30-minute lookback must not reuse an older complete count or blend older forecast values into a current charging recommendation. Missing or stale data yields `Forecast unavailable`, not an invented green/red recommendation. No changes to the exporter polling (600 seconds), Prometheus scraping (900 seconds), network policies or Vault location settings. All coordinates remain outside Git.
 
+## Home Energy Monthly Insights
+
+The dedicated [Home Energy Monthly Insights](../platform/observability/grafana/dashboards/home/home-energy-monthly.json)
+dashboard (UID `home-energy-monthly`) is an additional, GitOps-provisioned
+view in the Home folder, separate from the existing diagnostics and Usage & Costs dashboard.
+It provides four month-by-month **bar charts**, two clear multi-column monthly
+tables and a climate/heating context section. A table **never** exposes the
+number of scraped samples as if it were gas consumption.
+
+Data comes from existing DSMR P1, GoodWe, Shelly, Daikin and Open-Meteo metrics.
+No exporters, external endpoints or secrets are added. Cost variables default
+to zero **as unconfigured placeholders**, not claims about the user's contract.
+See [monthly billing and energy model](home-energy-monthly-insights.md) for formulas,
+data quality constraints, 2026/2027 billing caveats and validation steps.
+
 ## Home Energy Usage & Costs
 
 The [Home Energy Usage & Costs](../platform/observability/grafana/dashboards/home/home-energy-insights.json)
