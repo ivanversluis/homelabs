@@ -54,6 +54,134 @@ or supplier historical bills, require longer-term storage or importing
 supplier history. **Do not increase retention without planning disk space
 and a durable recording/downsampling approach.**
 
+## Monthly usage and heating decisions
+
+The same **Home Energy | Usage & Costs** dashboard now contains additional
+monthly, climate, and what-if sections. Existing dashboard UID, links, panel
+IDs and exact selected-period KPI queries are unchanged.
+
+### Monthly comparison: measured energy versus approximated monthly bars
+
+The eight monthly table panels use existing cumulative registers:
+- DSMR P1 gas consumed (m³)
+- Grid electricity imported and exported (kWh) and net grid electricity
+- GoodWe photovoltaic production and estimated on-site PV use (kWh)
+- Illustrative **variable** gas and net electricity costs (€)
+
+To prevent the rolling-window pitfall seen in the original dashboard,
+monthly tables sample the cumulative registers hourly, convert timestamps to
+Europe/Amsterdam `YYYY-MM` and calculate **last minus first** within each
+calendar-month group. They deliberately display the sample count, exposing
+incomplete histories. The default table view requests around 12 months of data.
+
+**Limitations:**
+- These tables are hourly-sampled approximations. The first and last readings
+  inside a month omit consumption between midnight and the first sample, and
+  after the last sample until the next midnight. They are **not exact supplier
+  calendar-month totals**, especially for months with gaps. During DST,
+  23/25-hour days still map to local months, but the boundary error remains.
+- A dropped scrape or reset meter counter can distort the first/last
+  difference. **Do not interpret missing, reset, or negative series as zero.**
+- For exact month-end validation, choose **Last month** on the existing KPI
+  section and compare against meter registers and the utility invoice.
+  Select the first day of a completed month at 00:00 until the first day
+  of the following month at 00:00 in Europe/Amsterdam. The rolling
+  `Gas used · 30 days` chart must **not** be used as a calendar-month total.
+- Prometheus is only configured for at most 365 days and can retain less due
+  to its 50 GB size cap. Historical months outside retention are unavailable.
+- The estimated PV self-consumption assumes GoodWe production and DSMR export
+  refer to the same house and period, without a battery. It should not be
+  used as revenue or energy-invoice accounting.
+- Monthly cost tables use a **flat rate** for their respective selected
+  months and exclude standing charges. For 2026, real annual saldering is
+  not implemented. From 2027, user-specific feed-in compensation and supplier
+  rules require tariff effective dates: these comparisons are planning
+  indicators, **not bill reconstruction**.
+
+### Climate context
+
+Select the actual living-room Shelly in the **Living-room Shelly** filter.
+The 'All' option averages multiple devices and must not be interpreted as
+one room's temperature. The climate section compares:
+- Shelly room temperature and relative humidity
+- Daikin outdoor sensor
+- Open-Meteo outdoor temperature
+- A simplified heating-degree index against the editable indoor reference
+
+A mismatch between Daikin and Open-Meteo can reflect placement, solar
+exposure, or different locations, not necessarily a faulty sensor.
+The Daikin indoor temperature is not used as a thermostat reading.
+
+### How the heating estimates work (illustrative, not calibrated)
+
+Values shown in example formulas and Grafana defaults are generic placeholders;
+no private indoor setting or real sensor identity should be committed to Git.
+
+Edit three Grafana variables:
+- `heating_reference_c`: assumed living-room setpoint, neutral example default **20 °C** (set the actual value privately in Grafana)
+- `hotwater_m3_day`: assumed domestic hot-water/non-heating gas baseline,
+  a neutral **0.5 m³/day** example; estimate from summer gas use rather than treating it
+  as a measured value
+- `setpoint_delta_c`: proposed increase, default **0.5 °C**
+
+The 30-day heating coefficient is approximated as
+
+```text
+q = max(0, gas_30d - 30 * hotwater_m3_day)
+    / max(1, 30 * (heating_reference_c - avg(outdoor_30d)))
+    [m³ per °C-day]
+```
+
+The crude extra-gas estimate for holding a higher setpoint for 30 days is:
+
+```text
+extra_gas_30d ≈ q * 30 * setpoint_delta_c
+extra_cost_30d ≈ extra_gas_30d * gas_eur_m3
+```
+
+The 48-hour weather forecast uses 48 individually labelled hourly Open-Meteo
+temperatures and degree-hours:
+
+```text
+forecast_heating_gas_48h ≈ q * sum(max(0, heating_reference_c - forecast_temp_hour))/24
+forecast_total_gas_48h ≈ forecast_heating_gas_48h + 2 * hotwater_m3_day
+forecast_variable_cost ≈ forecast_total_gas_48h * gas_eur_m3
+```
+
+The live expression uses the editable reference, not a hardcoded temperature.
+The delta panel separately computes the additional degree-hours at the new
+reference setting.
+
+The forecast only shows values if the weather target is healthy, its last
+successful poll was within 35 minutes, and all 48 horizons are available.
+It does **not** predict the actual thermostat cycles, wind and solar gains,
+building thermal mass, insulation, boiler modulation/efficiency, or bathroom
+hot-water events. These inputs affect accuracy materially; the results are
+a **scenario estimate, not a fitted model or a guaranteed € saving**.
+
+After collecting several weeks of data at a stable indoor setting, improve the model using
+daily gas volume **minus summer-calibrated domestic hot water**, normalized
+to local heating degree-days. Compare at least a week at one stable setting and
+another at +0.5 °C while checking weather, wind, occupancy and shower/bath use.
+Avoid automated thermostat control or pricing decisions from these panels.
+
+### Post-deployment verification checklist
+
+1. Confirm Grafana **Home Energy | Usage & Costs** renders the new panels
+   without Prometheus parse errors or missing transformations.
+2. Select `Last month` and cross-check the **Gas consumption** stat
+   against two precise DSMR meter readings and the supplier portal.
+3. Inspect the month tables: months should be labelled locally, with
+   sensible `diff` and sample count columns. Compare partial versus full months.
+4. Choose the specific living-room Shelly device; compare its measurements
+   with the actual thermostat and a second thermometer if available.
+5. Compare Daikin and Open-Meteo on a cold night; check sensor staleness.
+6. Verify the 48-hour forecast panels turn to **No data** when the weather
+   exporter is stale/incomplete, not an invented zero forecast.
+7. Enter real contract tariffs and effective dates **before** relying on €.
+8. Check the monthly query load in Prometheus (12 months of hourly samples).
+   Reduce requested range or add a dedicated durable aggregate store if slow.
+
 ## Editable estimates
 
 All prices are Grafana textbox variables, and need to be checked against
@@ -70,10 +198,7 @@ the actual contract, with any rate changes split into separate periods:
 | `gas_eur_m3` | 1.59 | Example gas variable price, €/m³ |
 | `gas_fixed_eur_day` | 1.04 | Example daily gas fixed charge |
 
-The examples were inferred from the **4 November** utility screenshots:
-35 kWh net electricity with €9.46 variable cost, -€0.13 fixed cost
-and €9.33 daily total; 1 m³ gas with €1.59 variable, €1.04 fixed and
-€2.63 total. These numbers are **not a verified tariff sheet or contract**.
+Default example tariff values are illustrative placeholders, not actual contract rates or personal usage data.
 
 - Gross import cost = (T1 import × T1 import price) +
   (T2 import × T2 import price).
