@@ -118,7 +118,7 @@ Values shown in example formulas and Grafana defaults are generic placeholders;
 no private indoor setting or real sensor identity should be committed to Git.
 
 Edit three Grafana variables:
-- `heating_reference_c`: assumed living-room setpoint, default **18 °C**
+- `heating_reference_c`: assumed living-room setpoint, neutral example default **20 °C** (set the actual value privately in Grafana)
 - `hotwater_m3_day`: assumed domestic hot-water/non-heating gas baseline,
   a neutral **0.5 m³/day** example; estimate from summer gas use rather than treating it
   as a measured value
@@ -148,7 +148,7 @@ forecast_total_gas_48h ≈ forecast_heating_gas_48h + 2 * hotwater_m3_day
 forecast_variable_cost ≈ forecast_total_gas_48h * gas_eur_m3
 ```
 
-The live expression uses the editable reference, not a hardcoded 18 °C.
+The live expression uses the editable reference, not a hardcoded temperature.
 The delta panel separately computes the additional degree-hours at the new
 reference setting.
 
