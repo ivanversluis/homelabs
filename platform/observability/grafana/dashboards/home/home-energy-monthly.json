@@ -274,6 +274,15 @@
       "icon": "dashboard"
     },
     {
+      "title": "Verbruiksanalyse (kWh)",
+      "type": "link",
+      "url": "/d/home-energy-consumption",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "icon": "dashboard"
+    },
+    {
       "title": "Technical Home Energy",
       "type": "link",
       "url": "/d/home-energy-insights",

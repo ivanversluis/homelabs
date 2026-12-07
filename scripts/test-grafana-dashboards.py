@@ -332,6 +332,12 @@ for volume in spec['volumes']:
             dashboard_json = cm['data'][item['key']]
             dashboard = json.loads(dashboard_json)
             uid = dashboard['uid']
+            if uid == 'home-energy-consumption':
+                assert cm['metadata'].get('annotations', {}).get(
+                    'kustomize.toolkit.fluxcd.io/substitute') == 'disabled'
+                assert '${__from:date:seconds}' in dashboard_json
+                assert '${__to:date:seconds}' in dashboard_json
+                assert '${bucket:text}' in dashboard_json
             if uid == 'home-energy-monthly':
                 assert cm['metadata'].get('annotations', {}).get(
                     'kustomize.toolkit.fluxcd.io/substitute') == 'disabled', (

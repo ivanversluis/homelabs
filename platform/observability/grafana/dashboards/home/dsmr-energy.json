@@ -2141,6 +2141,15 @@
       "targetBlank": false
     },
     {
+      "title": "Verbruiksanalyse (kWh)",
+      "type": "link",
+      "url": "/d/home-energy-consumption",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "icon": "dashboard"
+    },
+    {
       "title": "Energy balance",
       "type": "link",
       "url": "/d/dsmr-energy",

@@ -238,6 +238,11 @@ spec:
                     - key: dsmr-energy.json
                       path: dsmr-energy.json
               - configMap:
+                  name: grafana-dashboard-home-energy-consumption
+                  items:
+                    - key: home-energy-consumption.json
+                      path: home-energy-consumption.json
+              - configMap:
                   name: grafana-dashboard-home-energy-monthly
                   items:
                     - key: home-energy-monthly.json
