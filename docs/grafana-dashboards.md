@@ -28,9 +28,16 @@ The household stack is grid import plus PV used locally (generation minus export
 The PV stack is direct PV use plus export. The grid-only chart remains independent
 of the PV exporter. The total label is a transparent scatter point, not another
 stack component. Missing PV, inconsistent deltas and unavailable boundaries are not
-converted to zero. The chart may interpolate at internal bucket boundaries when
-Prometheus downsampling does not align with them, and rejects observed gaps and
-resets; select a shorter range for minute analysis. The 10-second scrape interval
+converted to zero. Calendar PV buckets (day/week/month) use the GoodWe cumulative
+register even across internal observation gaps when both boundary readings are
+available and no reset is observed. On an unsuccessful inverter poll the exporter
+retains its last register; the fallback requires a successful Prometheus scrape
+and a last successful inverter poll no more than 24 hours before the evaluation
+time. Estimated PV boundaries are labelled in the summary and tooltip. Interpolation
+over a long gap is only accepted for an unchanged cumulative register. Minute/hour
+buckets and DSMR gaps keep the stricter checks. All energy displays use two decimal
+places; the underlying values are not rounded before aggregation. Select a shorter
+range for minute analysis. The 10-second scrape interval
 is not a guarantee of equally fine meter register resolution. The chart uses a
 maximum of 1000 buckets and 6000 range-query data points per target.
 
