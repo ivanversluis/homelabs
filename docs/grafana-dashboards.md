@@ -34,8 +34,9 @@ dashboard (UID `home-energy-monthly`) is a compact six-calendar-month view.
 It shows six observed-period totals, four monthly bar charts (including
 total household use and estimated costs), a three-source temperature graph
 with cold/warm background bands and a separate hourly gas-rate axis, and two
-monthly detail tables with totals. The stacked PV chart exposes measured total
-generation in its tooltip without stacking it a second time.
+monthly detail tables with totals. The solar chart uses the pinned signed
+Business Charts plugin to label the total above the stack and components
+inside it; the measured total is never stacked a second time.
 The KPI cards use the first and last available hourly samples, so a missing
 reading at the start of a long period does not blank otherwise available data.
 Tariffs reuse the technical dashboard's illustrative defaults and all inputs

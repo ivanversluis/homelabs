@@ -11,7 +11,7 @@
   ],
   "timezone": "Europe/Amsterdam",
   "schemaVersion": 39,
-  "version": 6,
+  "version": 7,
   "editable": false,
   "graphTooltip": 1,
   "refresh": "15m",
@@ -1249,9 +1249,9 @@
     },
     {
       "id": 23,
-      "type": "barchart",
+      "type": "volkovlabs-echarts-panel",
       "title": "Zonnepanelen (kWh)",
-      "description": "Measured total PV production is available in the tooltip and the monthly table. The two stacked bars show estimated direct consumption and export; the total is hidden from the plotted stack so energy is never double counted. The split uses common hourly observations of PV generation and export and assumes no battery. Native Grafana bar charts label segments, not the stack total.",
+      "description": "Monthly solar generation: two stacked segments show direct use and grid export, while the separate label above the stack shows measured total production. Common hourly register observations; no battery assumed. Missing, negative or inconsistent component values are not plotted.",
       "gridPos": {
         "x": 0,
         "y": 13,
@@ -1350,101 +1350,23 @@
         }
       ],
       "fieldConfig": {
-        "defaults": {
-          "unit": "kwh",
-          "decimals": 0,
-          "noValue": "—",
-          "custom": {
-            "fillOpacity": 80,
-            "lineWidth": 0
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Direct gebruikt (kWh)"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "yellow"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Teruggeleverd (kWh)"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "green"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Totaal PV-opwek (kWh)"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "kwh"
-              },
-              {
-                "id": "decimals",
-                "value": 0
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "text"
-                }
-              },
-              {
-                "id": "custom.hideFrom",
-                "value": {
-                  "viz": true,
-                  "legend": true,
-                  "tooltip": false
-                }
-              }
-            ]
-          }
-        ]
+        "defaults": {},
+        "overrides": []
       },
       "options": {
-        "orientation": "vertical",
-        "xField": "Maand",
-        "showValue": "auto",
-        "stacking": "normal",
-        "groupWidth": 0.8,
-        "barWidth": 0.9,
-        "xTickLabelRotation": 0,
-        "text": {
-          "valueSize": 11
+        "renderer": "canvas",
+        "editorMode": "code",
+        "editor": {
+          "format": "auto"
         },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none",
-          "hideZeros": false
+        "map": "none",
+        "themeEditor": {
+          "name": "default",
+          "config": "{}"
         },
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom"
-        }
-      }
+        "getOption": "return (function solarChart(context) {\n  // The input is the existing month-by-metric data frame after Grafana transforms.\n  // Never sum the total series into the physical stack.\n  const directName = 'Direct gebruikt (kWh)';\n  const exportName = 'Teruggeleverd (kWh)';\n  const totalName = 'Totaal PV-opwek (kWh)';\n  const colors = { direct: '#EAB839', export: '#73BF69' };\n  const theme = context.grafana.theme;\n  const textColor = theme.colors.text.primary;\n  const number = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 0 });\n  const detail = new Intl.NumberFormat('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });\n  const frames = context.panel.data.series || [];\n  const frame = frames.find(f => ['Maand', directName, exportName, totalName]\n    .every(name => f.fields.some(field => field.name === name)));\n  const rows = [];\n  if (frame) {\n    const field = name => frame.fields.find(f => f.name === name).values;\n    const months = field('Maand');\n    const direct = field(directName);\n    const exported = field(exportName);\n    const total = field(totalName);\n    for (let i = 0; i < months.length; i++) {\n      const month = months[i];\n      if (typeof month !== 'string' || !/^\\d{4}-(0[1-9]|1[0-2])$/.test(month)) continue;\n      const a = direct[i], b = exported[i], c = total[i];\n      const valid = [a, b, c].every(v => typeof v === 'number' && Number.isFinite(v) && v >= 0)\n        && Math.abs(a + b - c) <= Math.max(0.001, Math.abs(c) * 1e-8);\n      // Keep gaps in the calendar visible, but do not draw fictitious zero bars.\n      rows.push({ month, direct: valid ? a : null, exported: valid ? b : null, total: valid ? c : null });\n    }\n  }\n  rows.sort((a, b) => a.month.localeCompare(b.month));\n  if (!rows.some(r => r.total !== null)) {\n    return { animation: false, title: { text: 'Geen data', left: 'center', top: 'middle',\n      textStyle: { color: textColor, fontSize: 14, fontWeight: 'normal' } }, series: [] };\n  }\n  const compact = context.panel.chart.getWidth() < 480;\n  const segment = (name, color, key) => ({\n    name, type: 'bar', stack: 'solar', barWidth: '72%', barMaxWidth: 105,\n    itemStyle: { color }, data: rows.map(r => r[key]),\n    label: { show: true, position: 'inside', color: '#202020', fontSize: compact ? 9 : 11,\n      formatter: p => typeof p.value === 'number' && p.value > 0 ? number.format(p.value) : '' },\n    labelLayout: { hideOverlap: true }\n  });\n  return {\n    animation: false,\n    backgroundColor: 'transparent',\n    textStyle: { color: textColor },\n    grid: { left: 8, right: 12, top: 28, bottom: compact ? 52 : 35, containLabel: true },\n    tooltip: {\n      trigger: 'axis', renderMode: 'richText', confine: true,\n      axisPointer: { type: 'shadow' },\n      formatter: params => {\n        const r = rows[params[0]?.dataIndex];\n        if (!r || r.total === null) return 'Geen betrouwbare data';\n        return [r.month, 'Totaal: ' + detail.format(r.total) + ' kWh',\n          'Direct gebruikt: ' + detail.format(r.direct) + ' kWh',\n          'Teruggeleverd: ' + detail.format(r.exported) + ' kWh'].join('\\n');\n      }\n    },\n    legend: { data: [directName, exportName], bottom: 0, selectedMode: false,\n      textStyle: { color: textColor, fontSize: compact ? 10 : 12 } },\n    xAxis: { type: 'category', data: rows.map(r => r.month),\n      axisLabel: { color: textColor, fontSize: compact ? 10 : 12,\n        rotate: compact ? 30 : 0, hideOverlap: true } },\n    yAxis: { type: 'value', min: 0,\n      max: ({max}) => Math.max(1, max * 1.12),\n      axisLabel: { color: textColor, fontSize: compact ? 10 : 12,\n        formatter: v => number.format(v) + ' kWh' } },\n    series: [\n      segment(directName, colors.direct, 'direct'),\n      segment(exportName, colors.export, 'exported'),\n      {\n        // A transparent point is located at the true total. Its label is the\n        // only above-stack label. It has no stack ID and adds no bar height.\n        name: totalName, type: 'scatter', data: rows.map(r => r.total === null ? null : [r.month, r.total]),\n        symbol: 'circle', symbolSize: 1, itemStyle: { color: 'rgba(0,0,0,0)' },\n        silent: true, tooltip: { show: false }, z: 10,\n        label: { show: true, position: 'top', distance: 5, color: textColor,\n          fontSize: compact ? 10 : 12, fontWeight: 'bold',\n          formatter: p => Array.isArray(p.value) ? number.format(p.value[1]) + ' kWh' : '' },\n        labelLayout: { hideOverlap: true }\n      }\n    ]\n  };\n})(context);"
+      },
+      "pluginVersion": "7.3.0"
     },
     {
       "id": 24,

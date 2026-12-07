@@ -122,7 +122,8 @@ monthly_panels = {p['id']: p for p in panels(monthly)}
 assert monthly['uid'] != energy['uid']
 assert set(monthly_panels) == {1, 2, 3, 4, 5, 6, 21, 22, 23, 24, 31, 32, 56}
 assert sum(p['type'] == 'stat' for p in monthly['panels']) == 6
-assert sum(p['type'] == 'barchart' for p in monthly['panels']) == 4
+assert sum(p['type'] == 'barchart' for p in monthly['panels']) == 3
+assert sum(p['type'] == 'volkovlabs-echarts-panel' for p in monthly['panels']) == 1
 assert sum(p['type'] == 'timeseries' for p in monthly['panels']) == 1
 assert sum(p['type'] == 'table' for p in monthly['panels']) == 2
 monthly_vars = {v['name']: v for v in monthly['templating']['list']}
@@ -199,16 +200,16 @@ electricity = monthly_panels[22]
 assert electricity['type'] == 'barchart'
 assert electricity['options']['stacking'] == 'none'
 assert 'Totaal woningverbruik (kWh)' in electricity['targets'][0]['expr']
-assert monthly_panels[23]['options']['stacking'] == 'normal'
 solar = monthly_panels[23]
-assert solar['options']['showValue'] == 'auto'
-assert solar['options']['tooltip']['mode'] == 'multi'
+assert solar['type'] == 'volkovlabs-echarts-panel'
+assert solar['pluginVersion'] == '7.3.0'
+assert solar['options']['editorMode'] == 'code'
+assert solar['options']['map'] == 'none'
 assert 'Totaal PV-opwek (kWh)' in solar['targets'][0]['expr']
-solar_total = next(o for o in solar['fieldConfig']['overrides']
-                   if o['matcher']['options'] == 'Totaal PV-opwek (kWh)')
-assert any(p['id'] == 'custom.hideFrom' and p['value'] ==
-           {'viz': True, 'legend': True, 'tooltip': False}
-           for p in solar_total['properties']), 'PV total must never be double-stacked'
+assert "type: 'scatter'" in solar['options']['getOption']
+assert "stack: 'solar'" in solar['options']['getOption']
+assert "position: 'inside'" in solar['options']['getOption']
+assert "position: 'top'" in solar['options']['getOption']
 assert monthly_panels[24]['transformations'][5]['options']['alias'] == 'Totaal (EUR)'
 for panel_id in (31, 32):
     assert monthly_panels[panel_id]['options']['footer']['show'] is True
@@ -302,6 +303,9 @@ objects = list(yaml.safe_load_all(rendered))
 cms = {o['metadata']['name']: o for o in objects if o['kind'] == 'ConfigMap'}
 deployment = next(o for o in objects if o['kind'] == 'Deployment' and o['metadata']['name'] == 'grafana')
 spec = deployment['spec']['template']['spec']
+env = {e['name']: e.get('value') for e in spec['containers'][0]['env']}
+assert env['GF_PLUGINS_PREINSTALL'] == 'volkovlabs-echarts-panel@7.3.0'
+assert not env.get('GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS'), 'Plugin signatures must stay enforced'
 mounts = {m['name']: m for m in spec['containers'][0]['volumeMounts']}
 mounted = {}
 folders = set()
