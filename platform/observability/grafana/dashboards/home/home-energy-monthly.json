@@ -11,7 +11,7 @@
   ],
   "timezone": "Europe/Amsterdam",
   "schemaVersion": 39,
-  "version": 4,
+  "version": 6,
   "editable": false,
   "graphTooltip": 1,
   "refresh": "15m",
@@ -30,7 +30,7 @@
     "list": [
       {
         "name": "shelly_device_id",
-        "label": "Woonkamersensor (privé kiezen)",
+        "label": "Woonkamersensor",
         "type": "query",
         "datasource": {
           "type": "prometheus",
@@ -47,7 +47,8 @@
         "sort": 1,
         "hide": 3,
         "options": [],
-        "description": "Woonkamer-Shelly (default 18b5a0). Andere sensor kiezen via Controls."
+        "description": "Configured room sensor; change via Grafana Controls.",
+        "skipUrlSync": false
       },
       {
         "name": "gas_eur_m3",
@@ -296,7 +297,7 @@
       "id": 1,
       "type": "stat",
       "title": "Gas totaal",
-      "description": "Totaal over de gekozen periode (tijdkiezer). Registerverschil begin→eind.",
+      "description": "Selected period: first-to-last difference of available hourly register samples. Requires at least two observations. If telemetry starts late, only the observed interval is covered; not an extrapolation. Meter totals can differ slightly from the sum of individual monthly bars because month-boundary sampling gaps are not separately discarded.",
       "gridPos": {
         "x": 0,
         "y": 0,
@@ -310,15 +311,17 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset $__range)))",
+          "expr": "sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m]))",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "legendFormat": "",
+          "legendFormat": "Register",
           "format": "time_series",
-          "instant": true,
-          "range": false
+          "instant": false,
+          "range": true,
+          "interval": "1h",
+          "intervalFactor": 1
         }
       ],
       "fieldConfig": {
@@ -345,13 +348,57 @@
           "fields": "",
           "values": false
         }
-      }
+      },
+      "maxDataPoints": 9500,
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "mode": "seriesToRows",
+            "reducers": [
+              "diff",
+              "count"
+            ]
+          }
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Count",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": 2
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Field": true,
+              "Count": true
+            },
+            "indexByName": {},
+            "renameByName": {
+              "Difference": "Totaal"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 2,
       "type": "stat",
       "title": "Woningverbruik totaal",
-      "description": "Totaal over de gekozen periode (tijdkiezer). Registerverschil begin→eind. Afname + PV − teruglevering.",
+      "description": "Selected period: first-to-last difference of available hourly register samples. Requires at least two observations. If telemetry starts late, only the observed interval is covered; not an extrapolation. Estimated household electricity use assumes no battery and matching PV/grid coverage.",
       "gridPos": {
         "x": 4,
         "y": 0,
@@ -365,15 +412,17 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) + (sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))))) - ((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range)) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range))) + (sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m] offset $__range)) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range)) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range))))))",
+          "expr": "((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) + (sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))))",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "legendFormat": "",
+          "legendFormat": "Register",
           "format": "time_series",
-          "instant": true,
-          "range": false
+          "instant": false,
+          "range": true,
+          "interval": "1h",
+          "intervalFactor": 1
         }
       ],
       "fieldConfig": {
@@ -400,13 +449,57 @@
           "fields": "",
           "values": false
         }
-      }
+      },
+      "maxDataPoints": 9500,
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "mode": "seriesToRows",
+            "reducers": [
+              "diff",
+              "count"
+            ]
+          }
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Count",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": 2
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Field": true,
+              "Count": true
+            },
+            "indexByName": {},
+            "renameByName": {
+              "Difference": "Totaal"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 3,
       "type": "stat",
       "title": "Netafname totaal",
-      "description": "Totaal over de gekozen periode (tijdkiezer). Registerverschil begin→eind.",
+      "description": "Selected period: first-to-last difference of available hourly register samples. Requires at least two observations. If telemetry starts late, only the observed interval is covered; not an extrapolation. Meter totals can differ slightly from the sum of individual monthly bars because month-boundary sampling gaps are not separately discarded.",
       "gridPos": {
         "x": 8,
         "y": 0,
@@ -420,15 +513,17 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) - (sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range)) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range))))",
+          "expr": "(sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "legendFormat": "",
+          "legendFormat": "Register",
           "format": "time_series",
-          "instant": true,
-          "range": false
+          "instant": false,
+          "range": true,
+          "interval": "1h",
+          "intervalFactor": 1
         }
       ],
       "fieldConfig": {
@@ -455,13 +550,57 @@
           "fields": "",
           "values": false
         }
-      }
+      },
+      "maxDataPoints": 9500,
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "mode": "seriesToRows",
+            "reducers": [
+              "diff",
+              "count"
+            ]
+          }
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Count",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": 2
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Field": true,
+              "Count": true
+            },
+            "indexByName": {},
+            "renameByName": {
+              "Difference": "Totaal"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 4,
       "type": "stat",
       "title": "PV-opwek totaal",
-      "description": "Totaal over de gekozen periode (tijdkiezer). Registerverschil begin→eind.",
+      "description": "Selected period: first-to-last difference of available hourly register samples. Requires at least two observations. If telemetry starts late, only the observed interval is covered; not an extrapolation. Meter totals can differ slightly from the sum of individual monthly bars because month-boundary sampling gaps are not separately discarded.",
       "gridPos": {
         "x": 12,
         "y": 0,
@@ -475,15 +614,17 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m] offset $__range)))",
+          "expr": "sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m]))",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "legendFormat": "",
+          "legendFormat": "Register",
           "format": "time_series",
-          "instant": true,
-          "range": false
+          "instant": false,
+          "range": true,
+          "interval": "1h",
+          "intervalFactor": 1
         }
       ],
       "fieldConfig": {
@@ -510,13 +651,57 @@
           "fields": "",
           "values": false
         }
-      }
+      },
+      "maxDataPoints": 9500,
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "mode": "seriesToRows",
+            "reducers": [
+              "diff",
+              "count"
+            ]
+          }
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Count",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": 2
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Field": true,
+              "Count": true
+            },
+            "indexByName": {},
+            "renameByName": {
+              "Difference": "Totaal"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 5,
       "type": "stat",
       "title": "Teruglevering totaal",
-      "description": "Totaal over de gekozen periode (tijdkiezer). Registerverschil begin→eind.",
+      "description": "Selected period: first-to-last difference of available hourly register samples. Requires at least two observations. If telemetry starts late, only the observed interval is covered; not an extrapolation. Meter totals can differ slightly from the sum of individual monthly bars because month-boundary sampling gaps are not separately discarded.",
       "gridPos": {
         "x": 16,
         "y": 0,
@@ -530,15 +715,17 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range)) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range))))",
+          "expr": "(sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "legendFormat": "",
+          "legendFormat": "Register",
           "format": "time_series",
-          "instant": true,
-          "range": false
+          "instant": false,
+          "range": true,
+          "interval": "1h",
+          "intervalFactor": 1
         }
       ],
       "fieldConfig": {
@@ -565,13 +752,57 @@
           "fields": "",
           "values": false
         }
-      }
+      },
+      "maxDataPoints": 9500,
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "mode": "seriesToRows",
+            "reducers": [
+              "diff",
+              "count"
+            ]
+          }
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Count",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": 2
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Field": true,
+              "Count": true
+            },
+            "indexByName": {},
+            "renameByName": {
+              "Difference": "Totaal"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 6,
       "type": "stat",
       "title": "Kosten totaal (indicatief)",
-      "description": "Totaal over de gekozen periode (tijdkiezer). Registerverschil begin→eind. Illustratieve tarieven, geen factuur.",
+      "description": "Selected period: first-to-last difference of available hourly register samples. Requires at least two observations. If telemetry starts late, only the observed interval is covered; not an extrapolation. Estimated variable and fixed costs use the same cumulative cost expression as the monthly table; fixed costs accrue over the observed span. Not supplier settlement.",
       "gridPos": {
         "x": 20,
         "y": 0,
@@ -585,15 +816,17 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "((((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m] offset $__range))) * ${gas_eur_m3}) + (${__range_s} / 86400) * (${gas_fixed_eur_day} * (1 - ${fixed_cost_detail}) + (${gas_supply_eur_day} + ${gas_network_eur_day}) * ${fixed_cost_detail})) + (((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) - sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range))) * ${elec_t1_eur_kwh} + (sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) - sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range))) * ${elec_t2_eur_kwh}) - ((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) - sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range))) * ${credit_t1_eur_kwh} + (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) - sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range))) * ${credit_t2_eur_kwh}) + ((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range)) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset $__range)))) * ${feedin_fee_eur_kwh} + (${__range_s} / 86400) * (${elec_fixed_eur_day} * (1 - ${fixed_cost_detail}) + (${elec_supply_eur_day} + ${elec_network_eur_day} - ${tax_reduction_eur_day}) * ${fixed_cost_detail})))",
+          "expr": "(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[75m])) * ${gas_eur_m3}) + ((vector((time() / 86400) * ${gas_fixed_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) * (1 - ${fixed_cost_detail})) + (((vector((time() / 86400) * ${gas_supply_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) + (vector((time() / 86400) * ${gas_network_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) * ${fixed_cost_detail})) + ((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${elec_t2_eur_kwh}) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t1_eur_kwh} + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])) * ${credit_t2_eur_kwh}) + (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) * ${feedin_fee_eur_kwh} + ((vector((time() / 86400) * ${elec_fixed_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) * (1 - ${fixed_cost_detail})) + (((vector((time() / 86400) * ${elec_supply_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) + (vector((time() / 86400) * ${elec_network_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0))) - (vector((time() / 86400) * ${tax_reduction_eur_day}) and on() (max(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"} > 0)))) * ${fixed_cost_detail})))",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "legendFormat": "",
+          "legendFormat": "Register",
           "format": "time_series",
-          "instant": true,
-          "range": false
+          "instant": false,
+          "range": true,
+          "interval": "1h",
+          "intervalFactor": 1
         }
       ],
       "fieldConfig": {
@@ -620,7 +853,51 @@
           "fields": "",
           "values": false
         }
-      }
+      },
+      "maxDataPoints": 9500,
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "mode": "seriesToRows",
+            "reducers": [
+              "diff",
+              "count"
+            ]
+          }
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Count",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": 2
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Field": true,
+              "Count": true
+            },
+            "indexByName": {},
+            "renameByName": {
+              "Difference": "Totaal"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 21,
@@ -974,7 +1251,7 @@
       "id": 23,
       "type": "barchart",
       "title": "Zonnepanelen (kWh)",
-      "description": "PV-opwek gesplitst in direct gebruikt + teruggeleverd (gestapeld; hoogte = totale opwek).",
+      "description": "Measured total PV production is available in the tooltip and the monthly table. The two stacked bars show estimated direct consumption and export; the total is hidden from the plotted stack so energy is never double counted. The split uses common hourly observations of PV generation and export and assumes no battery. Native Grafana bar charts label segments, not the stack total.",
       "gridPos": {
         "x": 0,
         "y": 13,
@@ -989,7 +1266,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "label_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))), \"bill_item\", \"Direct gebruikt (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))), \"bill_item\", \"Teruggeleverd (kWh)\", \"__name__\", \".*\")",
+          "expr": "label_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))), \"bill_item\", \"Direct gebruikt (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace(((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) and on() sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m]))), \"bill_item\", \"Teruggeleverd (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) and on() (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))), \"bill_item\", \"Totaal PV-opwek (kWh)\", \"__name__\", \".*\")",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -1052,7 +1329,8 @@
             "indexByName": {
               "Time\\bill_item": 0,
               "Direct gebruikt (kWh)": 1,
-              "Teruggeleverd (kWh)": 2
+              "Teruggeleverd (kWh)": 2,
+              "Totaal PV-opwek (kWh)": 3
             },
             "renameByName": {
               "Time\\bill_item": "Maand"
@@ -1111,6 +1389,37 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Totaal PV-opwek (kWh)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "kwh"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "viz": true,
+                  "legend": true,
+                  "tooltip": false
+                }
+              }
+            ]
           }
         ]
       },
@@ -1127,7 +1436,8 @@
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "none"
+          "sort": "none",
+          "hideZeros": false
         },
         "legend": {
           "showLegend": true,
@@ -1334,7 +1644,7 @@
       "id": 56,
       "type": "timeseries",
       "title": "Temperatuur binnen en buiten (°C)",
-      "description": "Woonkamer = Shelly ${shelly_device_id} (gevuld, oranje). Buiten: Daikin-buitenunit en Open-Meteo. Groene band = comfortzone 19–21 °C. Gaten = geen data.",
+      "description": "Shelly room temperature, Daikin and Open-Meteo outdoor temperature, and metered gas use on the right axis (m3/h). Gas is the non-negative difference of available cumulative gas registers over the Grafana sampling interval, normalized per hour; one-hour minimum. Includes tap water and is not a boiler on/off signal. Longer ranges average over larger windows. Cold/warm background bands are shared by all temperature series.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1385,6 +1695,20 @@
           "instant": false,
           "range": true,
           "interval": "30m"
+        },
+        {
+          "refId": "D",
+          "expr": "(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[15m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset ${__interval}))) >= 0) * 3600000 / ${__interval_ms})",
+          "legendFormat": "Gasverbruik",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "interval": "1h",
+          "editorMode": "code"
         }
       ],
       "fieldConfig": {
@@ -1400,16 +1724,12 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
+                "color": "#F2495C20",
                 "value": null
               },
               {
-                "color": "#73BF6920",
-                "value": 19
-              },
-              {
-                "color": "transparent",
-                "value": 21
+                "color": "#FADE2A16",
+                "value": 5
               }
             ]
           },
@@ -1423,9 +1743,10 @@
             "thresholdsStyle": {
               "mode": "area"
             },
-            "axisSoftMin": 0,
+            "axisSoftMin": -5,
             "axisSoftMax": 25,
-            "axisLabel": ""
+            "axisLabel": "Temperatuur (°C)",
+            "axisPlacement": "left"
           }
         },
         "overrides": [
@@ -1457,6 +1778,12 @@
               {
                 "id": "custom.gradientMode",
                 "value": "opacity"
+              },
+              {
+                "id": "custom.thresholdsStyle",
+                "value": {
+                  "mode": "area"
+                }
               }
             ]
           },
@@ -1476,7 +1803,7 @@
               {
                 "id": "custom.thresholdsStyle",
                 "value": {
-                  "mode": "off"
+                  "mode": "area"
                 }
               }
             ]
@@ -1507,8 +1834,85 @@
               {
                 "id": "custom.thresholdsStyle",
                 "value": {
+                  "mode": "area"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Gasverbruik"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: m³/u"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Gas (m³/u)"
+              },
+              {
+                "id": "custom.axisSoftMin",
+                "value": 0
+              },
+              {
+                "id": "custom.axisSoftMax",
+                "value": 0
+              },
+              {
+                "id": "custom.axisGridShow",
+                "value": false
+              },
+              {
+                "id": "custom.thresholdsStyle",
+                "value": {
                   "mode": "off"
                 }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineInterpolation",
+                "value": "linear"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.gradientMode",
+                "value": "none"
+              },
+              {
+                "id": "custom.spanNulls",
+                "value": false
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
               }
             ]
           }
@@ -1517,21 +1921,16 @@
       "options": {
         "legend": {
           "showLegend": true,
-          "displayMode": "table",
-          "placement": "right",
-          "width": 300,
-          "calcs": [
-            "lastNotNull",
-            "mean",
-            "min",
-            "max"
-          ]
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
         },
         "tooltip": {
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "interval": "1h"
     },
     {
       "id": 31,
