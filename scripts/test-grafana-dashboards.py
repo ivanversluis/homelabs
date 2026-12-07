@@ -436,6 +436,41 @@ test_cases.append({'name': 'zero solar power has no self-consumption ratio', 'in
 test_cases.append({'name': 'missing telemetry stays missing', 'interval': '1m', 'input_series': [],
     'promql_expr_test': [{'expr': query('home-climate', 10), 'eval_time': '5m', 'exp_samples': []},
                          {'expr': query('k8s-workloads', 5), 'eval_time': '5m', 'exp_samples': []}]})
+# GoodWe keeps the lifetime register on failed inverter polls. The calendar
+# fallback must expire, require a healthy HTTP scrape, and evaluate freshness
+# at the requested historical boundary, not the current query evaluation time.
+def pv_cache_check(target, evaluation, expected, values=None):
+    return {'expr': query('home-energy-consumption', 10, target=target, values=values),
+            'eval_time': evaluation,
+            'exp_samples': [] if expected is None else [
+                {'labels': '{energy_register="solar_cached"}', 'value': expected}]}
+
+
+def pv_cache_fixture(http_up=1, success=60):
+    return [
+        {'series': 'goodwe_total_generation_kwh{job="goodwe-prometheus-exporter",inverter="fixture"}', 'values': '500+0x1500'},
+        {'series': 'goodwe_up{job="goodwe-prometheus-exporter",inverter="fixture"}', 'values': '0+0x1500'},
+        {'series': 'up{job="goodwe-prometheus-exporter"}', 'values': f'{http_up}+0x1500'},
+        {'series': 'goodwe_last_scrape_success_timestamp{job="goodwe-prometheus-exporter",inverter="fixture"}', 'values': f'{success}+0x1500'},
+    ]
+
+
+test_cases.extend([
+    {'name': 'calendar PV fallback is bounded and uses historical evaluation time',
+     'interval': '1m', 'input_series': pv_cache_fixture(),
+     'promql_expr_test': [
+         pv_cache_check(0, '5m', 500),
+         pv_cache_check(0, '25h', None),
+         pv_cache_check(1, '25h', 500, {'__from': '300'}),
+         pv_cache_check(2, '25h', 500, {'__to': '300'})]},
+    {'name': 'calendar PV fallback requires exporter scrape and prior successful poll',
+     'interval': '1m', 'input_series': pv_cache_fixture(http_up=0),
+     'promql_expr_test': [pv_cache_check(0, '5m', None)]},
+    {'name': 'calendar PV fallback rejects uninitialized last success',
+     'interval': '1m', 'input_series': pv_cache_fixture(success=0),
+     'promql_expr_test': [pv_cache_check(0, '5m', None)]},
+])
+
 # Synthetic meter registers: monthly chart arithmetic must represent total
 # household consumption, not net import, and export is a positive separate bar.
 monthly_meter_fixture = [
