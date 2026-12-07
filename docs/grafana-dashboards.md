@@ -9,9 +9,42 @@ between related dashboards.
 | --- | --- | --- |
 | Kubernetes | Kubernetes Platform Overview | Workloads, Node Health, Node Resource Capacity, PVC Capacity, Longhorn Scheduling & Disk Capacity, Time Sync |
 | DNS | DNS Overview | CoreDNS, Pi-hole visibility and client drill-down, Unbound |
-| Home | **Home Energy Usage & Costs** / Home Climate / **Home Weather & Solar Forecast** | DSMR Smart Meter & Solar, GoodWe inverter, Shelly sensors |
+| Home | **Home Energy Usage & Costs** / Home Climate / **Home Weather & Solar Forecast** | DSMR Smart Meter & Solar, Home Energy Verbruiksanalyse, GoodWe inverter, Shelly sensors |
 | Firewall Manager | Firewall Manager - Overview | Golden Signals, RED service signals, USE resource signals |
 | Platform Services | Prometheus Storage & Scrapers | HashiCorp Vault |
+
+## Home Energy | Verbruiksanalyse
+
+The [energy consumption dashboard](../platform/observability/grafana/dashboards/home/home-energy-consumption.json)
+(`home-energy-consumption`) uses the cumulative DSMR tariff import/export registers
+and GoodWe lifetime PV generation, not a sum of instantaneous power. The five
+stat panels compare the registers at the selected time-picker boundaries and reject
+missing readings, negative deltas and observed resets. The minute/hour/day/week/month
+selector controls non-overlapping chart buckets in Europe/Amsterdam time (weeks
+start on Monday); the first/last bucket can be partial. Day/week/month boundaries
+follow the local calendar including daylight saving time.
+
+The household stack is grid import plus PV used locally (generation minus export).
+The PV stack is direct PV use plus export. The grid-only chart remains independent
+of the PV exporter. The total label is a transparent scatter point, not another
+stack component. Missing PV, inconsistent deltas and unavailable boundaries are not
+converted to zero. The chart may interpolate at internal bucket boundaries when
+Prometheus downsampling does not align with them, and rejects observed gaps and
+resets; select a shorter range for minute analysis. The 10-second scrape interval
+is not a guarantee of equally fine meter register resolution. The chart uses a
+maximum of 1000 buckets and 6000 range-query data points per target.
+
+These calculations assume a single site without a battery. Household consumption
+is not a device-level meter. The selected-range KPI is an endpoint difference;
+its observed reset check does not guarantee complete telemetry coverage between
+the endpoints. Chart totals can be unavailable or differ from the KPI when
+observations are incomplete or interpolated. No additional plugin or exporter is
+introduced; the existing signed Business Charts plugin is reused.
+
+Regression test: `node scripts/test-home-energy-consumption.cjs` (synthetic
+DataFrames, including partial intervals, missing readings, reset and DST cases).
+Also run `python3 scripts/test-grafana-dashboards.py` and
+`python3 scripts/test-grafana-provisioning.py` before deployment.
 
 ## Home Weather & Solar Forecast
 

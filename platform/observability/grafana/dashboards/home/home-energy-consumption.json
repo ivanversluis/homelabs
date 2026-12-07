@@ -1,0 +1,655 @@
+{
+  "uid": "home-energy-consumption",
+  "title": "Home Energy | Verbruiksanalyse",
+  "description": "Elektriciteitsverbruik per lokaal kalenderinterval uit cumulatieve DSMR- en GoodWe-registers. Geen apparaatmeting.",
+  "tags": [
+    "home",
+    "energy",
+    "consumption"
+  ],
+  "timezone": "Europe/Amsterdam",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "10s",
+      "30s",
+      "1m",
+      "5m",
+      "15m"
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "Homelab overview",
+      "type": "link",
+      "url": "/d/homelab-overview",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "icon": "dashboard"
+    },
+    {
+      "title": "DSMR live vermogen",
+      "type": "link",
+      "url": "/d/dsmr-energy",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "icon": "dashboard"
+    },
+    {
+      "title": "Maandinzichten",
+      "type": "link",
+      "url": "/d/home-energy-monthly",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "icon": "dashboard"
+    },
+    {
+      "title": "Home Climate",
+      "type": "link",
+      "url": "/d/home-climate",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "icon": "dashboard"
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "bucket",
+        "label": "Interval",
+        "type": "custom",
+        "hide": 0,
+        "query": "Minuut : minute,Uur : hour,Dag : day,Week : week,Maand : month",
+        "current": {
+          "text": "Uur",
+          "value": "hour",
+          "selected": true
+        },
+        "options": [
+          {
+            "text": "Minuut",
+            "value": "minute",
+            "selected": false
+          },
+          {
+            "text": "Uur",
+            "value": "hour",
+            "selected": true
+          },
+          {
+            "text": "Dag",
+            "value": "day",
+            "selected": false
+          },
+          {
+            "text": "Week",
+            "value": "week",
+            "selected": false
+          },
+          {
+            "text": "Maand",
+            "value": "month",
+            "selected": false
+          }
+        ],
+        "multi": false,
+        "includeAll": false,
+        "skipUrlSync": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Woningverbruik totaal",
+      "description": "Registerverschil tussen de gekozen begin- en eindtijd. Vereist geldige meterstanden aan beide grenzen en geen waargenomen reset. Totale dekking tussen de grenzen is niet gegarandeerd.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((((((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)) - (sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1))) >= 0) and on() (sum(resets(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[${__range_s}s] @ ${__to:date:seconds})) == 0)) + ((((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)) - (sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1))) >= 0) and on() (sum(resets(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[${__range_s}s] @ ${__to:date:seconds})) == 0))) + ((((((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(goodwe_up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)) - (sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(goodwe_up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1))) >= 0) and on() (sum(resets(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[${__range_s}s] @ ${__to:date:seconds})) == 0)) - (((((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1))) >= 0) and on() (sum(resets(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[${__range_s}s] @ ${__to:date:seconds})) == 0)) + ((((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1))) >= 0) and on() (sum(resets(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[${__range_s}s] @ ${__to:date:seconds})) == 0)))) >= 0))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": "",
+          "intervalFactor": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwh",
+          "decimals": 3,
+          "noValue": "Geen data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Netafname totaal",
+      "description": "Registerverschil tussen de gekozen begin- en eindtijd. Vereist geldige meterstanden aan beide grenzen en geen waargenomen reset. Totale dekking tussen de grenzen is niet gegarandeerd.",
+      "gridPos": {
+        "x": 5,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(((((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)) - (sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1))) >= 0) and on() (sum(resets(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[${__range_s}s] @ ${__to:date:seconds})) == 0)) + ((((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)) - (sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1))) >= 0) and on() (sum(resets(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[${__range_s}s] @ ${__to:date:seconds})) == 0)))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": "",
+          "intervalFactor": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwh",
+          "decimals": 3,
+          "noValue": "Geen data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Eigen zonnestroom",
+      "description": "Registerverschil tussen de gekozen begin- en eindtijd. Vereist geldige meterstanden aan beide grenzen en geen waargenomen reset. Totale dekking tussen de grenzen is niet gegarandeerd.",
+      "gridPos": {
+        "x": 10,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((((((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(goodwe_up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)) - (sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(goodwe_up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1))) >= 0) and on() (sum(resets(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[${__range_s}s] @ ${__to:date:seconds})) == 0)) - (((((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1))) >= 0) and on() (sum(resets(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[${__range_s}s] @ ${__to:date:seconds})) == 0)) + ((((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1))) >= 0) and on() (sum(resets(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[${__range_s}s] @ ${__to:date:seconds})) == 0)))) >= 0)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": "",
+          "intervalFactor": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwh",
+          "decimals": 3,
+          "noValue": "Geen data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "yellow"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "PV-opwek totaal",
+      "description": "Registerverschil tussen de gekozen begin- en eindtijd. Vereist geldige meterstanden aan beide grenzen en geen waargenomen reset. Totale dekking tussen de grenzen is niet gegarandeerd.",
+      "gridPos": {
+        "x": 15,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(goodwe_up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)) - (sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(goodwe_up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1))) >= 0) and on() (sum(resets(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[${__range_s}s] @ ${__to:date:seconds})) == 0))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": "",
+          "intervalFactor": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwh",
+          "decimals": 3,
+          "noValue": "Geen data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "yellow"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Teruglevering totaal",
+      "description": "Registerverschil tussen de gekozen begin- en eindtijd. Vereist geldige meterstanden aan beide grenzen en geen waargenomen reset. Totale dekking tussen de grenzen is niet gegarandeerd.",
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(((((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1))) >= 0) and on() (sum(resets(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[${__range_s}s] @ ${__to:date:seconds})) == 0)) + ((((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1))) >= 0) and on() (sum(resets(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[${__range_s}s] @ ${__to:date:seconds})) == 0)))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": "",
+          "intervalFactor": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwh",
+          "decimals": 3,
+          "noValue": "Geen data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "volkovlabs-echarts-panel",
+      "pluginVersion": "7.3.0",
+      "title": "Woningverbruik per ${bucket:text} (kWh)",
+      "description": "Netafname + direct gebruikte PV; geen batterij aangenomen. Balken zijn niet-overlappende lokale kalenderintervallen, met eventuele deelintervallen aan de randen. Geen totaal zonder beide componenten. Bij ontbrekende PV blijft netafname zichtbaar. Interne grenzen kunnen worden geinterpoleerd; bij te grove resolutie, ontbrekende waarden of waargenomen reset geen betrouwbare balk.",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 11
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "maxDataPoints": 6000,
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s])) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1)), \"energy_register\", \"import1\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s])) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1)), \"energy_register\", \"import2\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s])) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1)), \"energy_register\", \"export1\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s])) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1)), \"energy_register\", \"export2\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[30s])) and on() (min(last_over_time(goodwe_up{job=\"goodwe-prometheus-exporter\"}[30s])) == 1) and on() (min(last_over_time(up{job=\"goodwe-prometheus-exporter\"}[30s])) == 1)), \"energy_register\", \"solar\", \"__name__\", \".*\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{energy_register}} · ${bucket}",
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "interval": "10s",
+          "intervalFactor": 1
+        },
+        {
+          "refId": "B",
+          "expr": "label_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1)), \"energy_register\", \"import1\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1)), \"energy_register\", \"import2\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1)), \"energy_register\", \"export1\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1)), \"energy_register\", \"export2\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(goodwe_up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1)), \"energy_register\", \"solar\", \"__name__\", \".*\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": "",
+          "intervalFactor": 1
+        },
+        {
+          "refId": "C",
+          "expr": "label_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)), \"energy_register\", \"import1\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)), \"energy_register\", \"import2\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)), \"energy_register\", \"export1\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)), \"energy_register\", \"export2\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(goodwe_up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)), \"energy_register\", \"solar\", \"__name__\", \".*\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": "",
+          "intervalFactor": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "renderer": "canvas",
+        "editorMode": "code",
+        "editor": {
+          "format": "auto"
+        },
+        "map": "none",
+        "themeEditor": {
+          "name": "default",
+          "config": "{}"
+        },
+        "getOption": "return (function energyChart(context, mode) {\n  const data = context.panel.data;\n  const theme = context.grafana.theme;\n  const color = theme.colors.text.primary;\n  const zone = 'Europe/Amsterdam';\n  const bucket = context.grafana.replaceVariables('$bucket');\n  const from = Number(data.timeRange?.from?.valueOf());\n  const to = Number(data.timeRange?.to?.valueOf());\n  const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;\n  const names = { i1: 'import1', i2: 'import2', e1: 'export1', e2: 'export2', pv: 'solar' };\n  const keys = mode === 'solar' ? ['e1','e2','pv'] : mode === 'grid' ? ['i1','i2','e1','e2'] : Object.keys(names);\n  const noData = text => ({ animation: false, title: { text, left: 'center', top: 'middle', textStyle: {color, fontSize: 13, fontWeight: 'normal'} }, series: [] });\n  if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from || !['minute','hour','day','week','month'].includes(bucket)) return noData('Selecteer een geldig tijdvak.');\n  const wall = new Intl.DateTimeFormat('en-GB', {timeZone: zone, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'});\n  const wallDate = t => {\n    const p = Object.fromEntries(wall.formatToParts(t).filter(x=>x.type!=='literal').map(x=>[x.type, Number(x.value)]));\n    return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second);\n  };\n  // Convert a calendar midnight to an instant in Amsterdam. The date's own\n  // offset is used; local days can therefore contain 23 or 25 hours.\n  const midnight = w => {\n    let t = w;\n    for (let i=0;i<4;i++) t += w - wallDate(t);\n    return t;\n  };\n  const calendarStart = t => {\n    const d = new Date(wallDate(t));\n    d.setUTCHours(0,0,0,0);\n    if (bucket === 'month') d.setUTCDate(1);\n    if (bucket === 'week') d.setUTCDate(d.getUTCDate() - (d.getUTCDay()+6)%7);\n    return d.getTime();\n  };\n  const step = bucket === 'minute' ? MIN : bucket === 'hour' ? HOUR : null;\n  let w = step ? null : calendarStart(from);\n  let begin = step ? Math.floor(from/step)*step : midnight(w);\n  const bins = [];\n  while (begin < to) {\n    if (bins.length >= 1000) return noData('Te veel balken. Kies een groter interval of zoom in.');\n    let end;\n    if (step) end=begin+step;\n    else {\n      const d=new Date(w);\n      if(bucket==='month') d.setUTCMonth(d.getUTCMonth()+1);\n      else d.setUTCDate(d.getUTCDate()+(bucket==='week'?7:1));\n      w=d.getTime(); end=midnight(w);\n    }\n    if (end<=begin) return noData('Kalenderinterval kon niet worden bepaald.');\n    bins.push({a:Math.max(begin,from), b:Math.min(end,to), begin, partial:begin<from||end>to});\n    begin=end;\n  }\n  // The range response is aligned by Grafana. B and C are independent instant\n  // queries using PromQL @ at the selected endpoints; their response timestamps\n  // need not equal those endpoints. Retain the actual selected boundary instead.\n  const points = Object.fromEntries(keys.map(k=>[k,new Map()]));\n  const endpoint = {B:new Map(), C:new Map()};\n  const rangeTimes = new Set();\n  for(const frame of data.series || []) {\n    const tf = frame.fields?.find(f=>f.type==='time'||f.name==='Time');\n    const vf = frame.fields?.find(f=>f.type==='number'||f.name==='Value');\n    if(!tf||!vf) continue;\n    const key=keys.find(k=>names[k]===vf.labels?.energy_register);\n    if(!key) continue;\n    const ref=frame.refId;\n    if(ref==='B'||ref==='C') {\n      const v=vf.values[vf.values.length-1];\n      if(typeof v==='number'&&Number.isFinite(v)&&v>=0) endpoint[ref].set(key,v);\n    } else if(ref==='A') {\n      for(let i=0;i<tf.values.length;i++) {\n        const t=Number(tf.values[i]),v=vf.values[i];\n        if(!Number.isFinite(t)) continue;\n        rangeTimes.add(t);\n        if(t>from&&t<to) points[key].set(t,typeof v==='number'&&Number.isFinite(v)&&v>=0?v:null);\n      }\n    }\n  }\n  const times=[...rangeTimes].sort((a,b)=>a-b);\n  const observed=times.slice(1).map((t,i)=>t-times[i]).filter(x=>x>0).sort((a,b)=>a-b);\n  const requested=Number(data.request?.intervalMs);\n  const cadence=Math.max(10000, Number.isFinite(requested)&&requested>0\n    ? Math.min(observed[0]||requested,Math.max(10000,requested)*2)\n    : (observed[0]||10000));\n  if (step && cadence>step) return noData('Meetresolutie te grof voor dit interval. Zoom in.');\n  // A downsampled observation may straddle a calendar boundary. Linear\n  // interpolation is approximate; never bridge a missing query step/reset.\n  const maxGap=1.6*cadence;\n  const series={};\n  for(const k of keys) {\n    if(endpoint.B.has(k)) points[k].set(from,endpoint.B.get(k));\n    if(endpoint.C.has(k)) points[k].set(to,endpoint.C.get(k));\n    series[k]=[...points[k]].sort((a,b)=>a[0]-b[0]);\n  }\n  const lower=(s,t)=>{let l=0,r=s.length;while(l<r){const m=(l+r)>>1;if(s[m][0]<t)l=m+1;else r=m;}return l;};\n  function delta(s,a,b) {\n    const start=lower(s,a), end=lower(s,b);\n    const lo=s[start]?.[0]===a?start:start-1;\n    if(lo<0||end>=s.length||s[lo][0]>a||s[end][0]<b) return null;\n    if(s[lo][1]===null||s[end][1]===null) return null;\n    for(let i=lo+1;i<=end;i++) if(s[i][1]===null||s[i-1][1]===null||s[i][0]-s[i-1][0]>maxGap||s[i][1]<s[i-1][1]-1e-8) return null;\n    const at=(t,j)=>s[j][0]===t?s[j][1]:s[j-1][1]+(s[j][1]-s[j-1][1])*(t-s[j-1][0])/(s[j][0]-s[j-1][0]);\n    if(start===0&&s[start][0]!==a) return null;\n    const v=at(b,end)-at(a,start);\n    return v>=-1e-8?Math.max(0,v):null;\n  }\n  const add=(a,b)=>a===null||b===null?null:a+b;\n  const subtract=(a,b)=>a===null||b===null||a<b-1e-8?null:Math.max(0,a-b);\n  const labels = new Intl.DateTimeFormat('en-GB',{timeZone:zone,day:'2-digit',month:'2-digit',...(step?{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}:{}),...(bucket==='month'||to-from>365*DAY?{year:'numeric'}:{})});\n  const clock = new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'shortOffset'});\n  const monthLabel = new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit'});\n  const localLabel=t=>{\n    const p=Object.fromEntries((bucket==='month'?monthLabel:labels).formatToParts(t).map(x=>[x.type,x.value]));\n    if(bucket==='month')return p.year+'-'+p.month;\n    if(step)return (to-from>DAY?p.day+'-'+p.month+' ':'')+p.hour+':'+p.minute;\n    return (p.year?p.year+'-':'')+p.month+'-'+p.day;\n  };\n  const rows=bins.map((b,i)=>{\n    const d=Object.fromEntries(keys.map(k=>[k,delta(series[k],b.a,b.b)]));\n    const imp=mode==='solar'?null:add(d.i1,d.i2), exp=add(d.e1,d.e2);\n    const own=mode==='grid'?null:subtract(d.pv,exp);\n    const total=mode==='home'?add(imp,own):mode==='solar'&&own!==null?d.pv:null;\n    return {...b,i,label:localLabel(b.begin),imp,exp,own,total};\n  });\n  // ECharts categories must be unique even across a repeated DST hour.\n  const labelCounts=new Map();for(const r of rows)labelCounts.set(r.label,(labelCounts.get(r.label)||0)+1);\n  for(const r of rows) if(labelCounts.get(r.label)>1)r.label+=' '+clock.formatToParts(r.begin).find(x=>x.type==='timeZoneName').value;\n  // Unique category keys; labels remain human-readable even over multiple years.\n  const fmt=new Intl.NumberFormat('nl-NL',{maximumFractionDigits:bucket==='minute'?3:2});\n  const detail=new Intl.NumberFormat('nl-NL',{minimumFractionDigits:3,maximumFractionDigits:3});\n  const config=mode==='home'? [['Netafname','#5794F2','imp'],['Eigen zonnestroom','#EAB839','own']]:mode==='solar'?[['Direct gebruikt','#EAB839','own'],['Teruggeleverd','#73BF69','exp']]:[['Netafname','#5794F2','imp'],['Teruglevering','#73BF69','exp']];\n  // Keep the grid import visible if PV is unavailable. No total label is\n  // shown until both physical stack components are known; PV split is all-or-none.\n  const value=(r,k)=>mode==='solar'&&r.total===null?null:r[k];\n  const valid=rows.filter(r=>mode==='grid'?r.imp!==null&&r.exp!==null:r.total!==null);\n  if(!rows.some(r=>config.some(([, ,k])=>value(r,k)!==null)))return noData('Geen betrouwbare registerdata voor dit tijdvak.');\n  const total=valid.reduce((sum,r)=>sum+(mode==='grid'?r.imp:r.total),0);\n  const summary=valid.length===rows.length?(mode==='grid'?'Netafname: ':'Totaal: ')+detail.format(total)+' kWh':`${valid.length}/${rows.length} intervallen volledig; geen volledig totaal`;\n  const compact=context.panel.chart.getWidth()<600;\n  const seriesOpts=config.map(([name,fill,k])=>({name,type:'bar',...(mode==='grid'?{}:{stack:'energy'}),barMaxWidth:96,itemStyle:{color:fill},data:rows.map(r=>value(r,k)),label:{show:rows.length<=60,position:'inside',color:'#202020',fontSize:compact?9:11,formatter:p=>typeof p.value==='number'&&p.value>0?fmt.format(p.value):''},labelLayout:{hideOverlap:true}}));\n  if(mode!=='grid')seriesOpts.push({name:'Totaal',type:'scatter',symbolSize:1,silent:true,z:10,itemStyle:{color:'rgba(0,0,0,0)'},tooltip:{show:false},data:rows.map(r=>r.total===null?null:[String(r.i),r.total]),label:{show:rows.length<=60,position:'top',distance:5,color,fontWeight:'bold',formatter:p=>Array.isArray(p.value)?fmt.format(p.value[1])+' kWh':''},labelLayout:{hideOverlap:true}});\n  return {animation:false,backgroundColor:'transparent',textStyle:{color},title:{text:summary,left:10,top:2,textStyle:{color,fontSize:13,fontWeight:'normal'}},grid:{left:10,right:14,top:46,bottom:compact?72:54,containLabel:true},legend:{data:config.map(x=>x[0]),bottom:0,selectedMode:false,textStyle:{color}},tooltip:{trigger:'axis',renderMode:'richText',confine:true,axisPointer:{type:'shadow'},formatter:params=>{const r=rows[params[0]?.dataIndex];if(!r)return '';return [clock.format(r.a)+' – '+clock.format(r.b)+(r.partial?' (deelinterval)':''),...config.map(([n,,k])=>n+': '+(value(r,k)===null?'Geen data':detail.format(value(r,k))+' kWh')),...(mode==='grid'?[]:['Totaal: '+(r.total===null?'Geen data':detail.format(r.total)+' kWh')])].join('\\n');}},xAxis:{type:'category',data:rows.map(r=>String(r.i)),axisLabel:{color,hideOverlap:true,rotate:compact?30:0,formatter:k=>rows[Number(k)]?.label||''}},yAxis:{type:'value',min:0,max:({max})=>max>0?max*1.17:0.01,axisLabel:{color,formatter:v=>fmt.format(v)+' kWh'}},series:seriesOpts};\n})(context, 'home');\n"
+      }
+    },
+    {
+      "id": 11,
+      "type": "volkovlabs-echarts-panel",
+      "pluginVersion": "7.3.0",
+      "title": "Zonnepanelen per ${bucket:text} (kWh)",
+      "description": "Direct gebruikte PV + teruglevering = totale PV-opwek. Ontbrekende of inconsistente registerverschillen worden niet als nul getoond. Korte intervallen kunnen worden beinvloed door registerresolutie en timing.",
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 11
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "maxDataPoints": 6000,
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s])) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1)), \"energy_register\", \"export1\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s])) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1)), \"energy_register\", \"export2\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[30s])) and on() (min(last_over_time(goodwe_up{job=\"goodwe-prometheus-exporter\"}[30s])) == 1) and on() (min(last_over_time(up{job=\"goodwe-prometheus-exporter\"}[30s])) == 1)), \"energy_register\", \"solar\", \"__name__\", \".*\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{energy_register}} · ${bucket}",
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "interval": "10s",
+          "intervalFactor": 1
+        },
+        {
+          "refId": "B",
+          "expr": "label_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1)), \"energy_register\", \"export1\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1)), \"energy_register\", \"export2\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(goodwe_up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1)), \"energy_register\", \"solar\", \"__name__\", \".*\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": "",
+          "intervalFactor": 1
+        },
+        {
+          "refId": "C",
+          "expr": "label_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)), \"energy_register\", \"export1\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)), \"energy_register\", \"export2\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(goodwe_up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"goodwe-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)), \"energy_register\", \"solar\", \"__name__\", \".*\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": "",
+          "intervalFactor": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "renderer": "canvas",
+        "editorMode": "code",
+        "editor": {
+          "format": "auto"
+        },
+        "map": "none",
+        "themeEditor": {
+          "name": "default",
+          "config": "{}"
+        },
+        "getOption": "return (function energyChart(context, mode) {\n  const data = context.panel.data;\n  const theme = context.grafana.theme;\n  const color = theme.colors.text.primary;\n  const zone = 'Europe/Amsterdam';\n  const bucket = context.grafana.replaceVariables('$bucket');\n  const from = Number(data.timeRange?.from?.valueOf());\n  const to = Number(data.timeRange?.to?.valueOf());\n  const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;\n  const names = { i1: 'import1', i2: 'import2', e1: 'export1', e2: 'export2', pv: 'solar' };\n  const keys = mode === 'solar' ? ['e1','e2','pv'] : mode === 'grid' ? ['i1','i2','e1','e2'] : Object.keys(names);\n  const noData = text => ({ animation: false, title: { text, left: 'center', top: 'middle', textStyle: {color, fontSize: 13, fontWeight: 'normal'} }, series: [] });\n  if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from || !['minute','hour','day','week','month'].includes(bucket)) return noData('Selecteer een geldig tijdvak.');\n  const wall = new Intl.DateTimeFormat('en-GB', {timeZone: zone, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'});\n  const wallDate = t => {\n    const p = Object.fromEntries(wall.formatToParts(t).filter(x=>x.type!=='literal').map(x=>[x.type, Number(x.value)]));\n    return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second);\n  };\n  // Convert a calendar midnight to an instant in Amsterdam. The date's own\n  // offset is used; local days can therefore contain 23 or 25 hours.\n  const midnight = w => {\n    let t = w;\n    for (let i=0;i<4;i++) t += w - wallDate(t);\n    return t;\n  };\n  const calendarStart = t => {\n    const d = new Date(wallDate(t));\n    d.setUTCHours(0,0,0,0);\n    if (bucket === 'month') d.setUTCDate(1);\n    if (bucket === 'week') d.setUTCDate(d.getUTCDate() - (d.getUTCDay()+6)%7);\n    return d.getTime();\n  };\n  const step = bucket === 'minute' ? MIN : bucket === 'hour' ? HOUR : null;\n  let w = step ? null : calendarStart(from);\n  let begin = step ? Math.floor(from/step)*step : midnight(w);\n  const bins = [];\n  while (begin < to) {\n    if (bins.length >= 1000) return noData('Te veel balken. Kies een groter interval of zoom in.');\n    let end;\n    if (step) end=begin+step;\n    else {\n      const d=new Date(w);\n      if(bucket==='month') d.setUTCMonth(d.getUTCMonth()+1);\n      else d.setUTCDate(d.getUTCDate()+(bucket==='week'?7:1));\n      w=d.getTime(); end=midnight(w);\n    }\n    if (end<=begin) return noData('Kalenderinterval kon niet worden bepaald.');\n    bins.push({a:Math.max(begin,from), b:Math.min(end,to), begin, partial:begin<from||end>to});\n    begin=end;\n  }\n  // The range response is aligned by Grafana. B and C are independent instant\n  // queries using PromQL @ at the selected endpoints; their response timestamps\n  // need not equal those endpoints. Retain the actual selected boundary instead.\n  const points = Object.fromEntries(keys.map(k=>[k,new Map()]));\n  const endpoint = {B:new Map(), C:new Map()};\n  const rangeTimes = new Set();\n  for(const frame of data.series || []) {\n    const tf = frame.fields?.find(f=>f.type==='time'||f.name==='Time');\n    const vf = frame.fields?.find(f=>f.type==='number'||f.name==='Value');\n    if(!tf||!vf) continue;\n    const key=keys.find(k=>names[k]===vf.labels?.energy_register);\n    if(!key) continue;\n    const ref=frame.refId;\n    if(ref==='B'||ref==='C') {\n      const v=vf.values[vf.values.length-1];\n      if(typeof v==='number'&&Number.isFinite(v)&&v>=0) endpoint[ref].set(key,v);\n    } else if(ref==='A') {\n      for(let i=0;i<tf.values.length;i++) {\n        const t=Number(tf.values[i]),v=vf.values[i];\n        if(!Number.isFinite(t)) continue;\n        rangeTimes.add(t);\n        if(t>from&&t<to) points[key].set(t,typeof v==='number'&&Number.isFinite(v)&&v>=0?v:null);\n      }\n    }\n  }\n  const times=[...rangeTimes].sort((a,b)=>a-b);\n  const observed=times.slice(1).map((t,i)=>t-times[i]).filter(x=>x>0).sort((a,b)=>a-b);\n  const requested=Number(data.request?.intervalMs);\n  const cadence=Math.max(10000, Number.isFinite(requested)&&requested>0\n    ? Math.min(observed[0]||requested,Math.max(10000,requested)*2)\n    : (observed[0]||10000));\n  if (step && cadence>step) return noData('Meetresolutie te grof voor dit interval. Zoom in.');\n  // A downsampled observation may straddle a calendar boundary. Linear\n  // interpolation is approximate; never bridge a missing query step/reset.\n  const maxGap=1.6*cadence;\n  const series={};\n  for(const k of keys) {\n    if(endpoint.B.has(k)) points[k].set(from,endpoint.B.get(k));\n    if(endpoint.C.has(k)) points[k].set(to,endpoint.C.get(k));\n    series[k]=[...points[k]].sort((a,b)=>a[0]-b[0]);\n  }\n  const lower=(s,t)=>{let l=0,r=s.length;while(l<r){const m=(l+r)>>1;if(s[m][0]<t)l=m+1;else r=m;}return l;};\n  function delta(s,a,b) {\n    const start=lower(s,a), end=lower(s,b);\n    const lo=s[start]?.[0]===a?start:start-1;\n    if(lo<0||end>=s.length||s[lo][0]>a||s[end][0]<b) return null;\n    if(s[lo][1]===null||s[end][1]===null) return null;\n    for(let i=lo+1;i<=end;i++) if(s[i][1]===null||s[i-1][1]===null||s[i][0]-s[i-1][0]>maxGap||s[i][1]<s[i-1][1]-1e-8) return null;\n    const at=(t,j)=>s[j][0]===t?s[j][1]:s[j-1][1]+(s[j][1]-s[j-1][1])*(t-s[j-1][0])/(s[j][0]-s[j-1][0]);\n    if(start===0&&s[start][0]!==a) return null;\n    const v=at(b,end)-at(a,start);\n    return v>=-1e-8?Math.max(0,v):null;\n  }\n  const add=(a,b)=>a===null||b===null?null:a+b;\n  const subtract=(a,b)=>a===null||b===null||a<b-1e-8?null:Math.max(0,a-b);\n  const labels = new Intl.DateTimeFormat('en-GB',{timeZone:zone,day:'2-digit',month:'2-digit',...(step?{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}:{}),...(bucket==='month'||to-from>365*DAY?{year:'numeric'}:{})});\n  const clock = new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'shortOffset'});\n  const monthLabel = new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit'});\n  const localLabel=t=>{\n    const p=Object.fromEntries((bucket==='month'?monthLabel:labels).formatToParts(t).map(x=>[x.type,x.value]));\n    if(bucket==='month')return p.year+'-'+p.month;\n    if(step)return (to-from>DAY?p.day+'-'+p.month+' ':'')+p.hour+':'+p.minute;\n    return (p.year?p.year+'-':'')+p.month+'-'+p.day;\n  };\n  const rows=bins.map((b,i)=>{\n    const d=Object.fromEntries(keys.map(k=>[k,delta(series[k],b.a,b.b)]));\n    const imp=mode==='solar'?null:add(d.i1,d.i2), exp=add(d.e1,d.e2);\n    const own=mode==='grid'?null:subtract(d.pv,exp);\n    const total=mode==='home'?add(imp,own):mode==='solar'&&own!==null?d.pv:null;\n    return {...b,i,label:localLabel(b.begin),imp,exp,own,total};\n  });\n  // ECharts categories must be unique even across a repeated DST hour.\n  const labelCounts=new Map();for(const r of rows)labelCounts.set(r.label,(labelCounts.get(r.label)||0)+1);\n  for(const r of rows) if(labelCounts.get(r.label)>1)r.label+=' '+clock.formatToParts(r.begin).find(x=>x.type==='timeZoneName').value;\n  // Unique category keys; labels remain human-readable even over multiple years.\n  const fmt=new Intl.NumberFormat('nl-NL',{maximumFractionDigits:bucket==='minute'?3:2});\n  const detail=new Intl.NumberFormat('nl-NL',{minimumFractionDigits:3,maximumFractionDigits:3});\n  const config=mode==='home'? [['Netafname','#5794F2','imp'],['Eigen zonnestroom','#EAB839','own']]:mode==='solar'?[['Direct gebruikt','#EAB839','own'],['Teruggeleverd','#73BF69','exp']]:[['Netafname','#5794F2','imp'],['Teruglevering','#73BF69','exp']];\n  // Keep the grid import visible if PV is unavailable. No total label is\n  // shown until both physical stack components are known; PV split is all-or-none.\n  const value=(r,k)=>mode==='solar'&&r.total===null?null:r[k];\n  const valid=rows.filter(r=>mode==='grid'?r.imp!==null&&r.exp!==null:r.total!==null);\n  if(!rows.some(r=>config.some(([, ,k])=>value(r,k)!==null)))return noData('Geen betrouwbare registerdata voor dit tijdvak.');\n  const total=valid.reduce((sum,r)=>sum+(mode==='grid'?r.imp:r.total),0);\n  const summary=valid.length===rows.length?(mode==='grid'?'Netafname: ':'Totaal: ')+detail.format(total)+' kWh':`${valid.length}/${rows.length} intervallen volledig; geen volledig totaal`;\n  const compact=context.panel.chart.getWidth()<600;\n  const seriesOpts=config.map(([name,fill,k])=>({name,type:'bar',...(mode==='grid'?{}:{stack:'energy'}),barMaxWidth:96,itemStyle:{color:fill},data:rows.map(r=>value(r,k)),label:{show:rows.length<=60,position:'inside',color:'#202020',fontSize:compact?9:11,formatter:p=>typeof p.value==='number'&&p.value>0?fmt.format(p.value):''},labelLayout:{hideOverlap:true}}));\n  if(mode!=='grid')seriesOpts.push({name:'Totaal',type:'scatter',symbolSize:1,silent:true,z:10,itemStyle:{color:'rgba(0,0,0,0)'},tooltip:{show:false},data:rows.map(r=>r.total===null?null:[String(r.i),r.total]),label:{show:rows.length<=60,position:'top',distance:5,color,fontWeight:'bold',formatter:p=>Array.isArray(p.value)?fmt.format(p.value[1])+' kWh':''},labelLayout:{hideOverlap:true}});\n  return {animation:false,backgroundColor:'transparent',textStyle:{color},title:{text:summary,left:10,top:2,textStyle:{color,fontSize:13,fontWeight:'normal'}},grid:{left:10,right:14,top:46,bottom:compact?72:54,containLabel:true},legend:{data:config.map(x=>x[0]),bottom:0,selectedMode:false,textStyle:{color}},tooltip:{trigger:'axis',renderMode:'richText',confine:true,axisPointer:{type:'shadow'},formatter:params=>{const r=rows[params[0]?.dataIndex];if(!r)return '';return [clock.format(r.a)+' – '+clock.format(r.b)+(r.partial?' (deelinterval)':''),...config.map(([n,,k])=>n+': '+(value(r,k)===null?'Geen data':detail.format(value(r,k))+' kWh')),...(mode==='grid'?[]:['Totaal: '+(r.total===null?'Geen data':detail.format(r.total)+' kWh')])].join('\\n');}},xAxis:{type:'category',data:rows.map(r=>String(r.i)),axisLabel:{color,hideOverlap:true,rotate:compact?30:0,formatter:k=>rows[Number(k)]?.label||''}},yAxis:{type:'value',min:0,max:({max})=>max>0?max*1.17:0.01,axisLabel:{color,formatter:v=>fmt.format(v)+' kWh'}},series:seriesOpts};\n})(context, 'solar');\n"
+      }
+    },
+    {
+      "id": 12,
+      "type": "volkovlabs-echarts-panel",
+      "pluginVersion": "7.3.0",
+      "title": "Netafname en teruglevering per ${bucket:text} (kWh)",
+      "description": "Onafhankelijke DSMR-registers; ook bruikbaar wanneer de PV-exporter niet beschikbaar is. Netto-afname is niet hetzelfde als totale woningverbruik.",
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 11
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "maxDataPoints": 6000,
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s])) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1)), \"energy_register\", \"import1\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s])) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1)), \"energy_register\", \"import2\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s])) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1)), \"energy_register\", \"export1\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s])) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s])) == 1)), \"energy_register\", \"export2\", \"__name__\", \".*\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{energy_register}} · ${bucket}",
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "interval": "10s",
+          "intervalFactor": 1
+        },
+        {
+          "refId": "B",
+          "expr": "label_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1)), \"energy_register\", \"import1\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1)), \"energy_register\", \"import2\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1)), \"energy_register\", \"export1\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__from:date:seconds})) == 1)), \"energy_register\", \"export2\", \"__name__\", \".*\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": "",
+          "intervalFactor": 1
+        },
+        {
+          "refId": "C",
+          "expr": "label_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)), \"energy_register\", \"import1\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_import_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)), \"energy_register\", \"import2\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)), \"energy_register\", \"export1\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) and on() (min(last_over_time(dsmr_up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1) and on() (min(last_over_time(up{job=\"dsmr-p1-prometheus-exporter\"}[30s] @ ${__to:date:seconds})) == 1)), \"energy_register\", \"export2\", \"__name__\", \".*\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "interval": "",
+          "intervalFactor": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "renderer": "canvas",
+        "editorMode": "code",
+        "editor": {
+          "format": "auto"
+        },
+        "map": "none",
+        "themeEditor": {
+          "name": "default",
+          "config": "{}"
+        },
+        "getOption": "return (function energyChart(context, mode) {\n  const data = context.panel.data;\n  const theme = context.grafana.theme;\n  const color = theme.colors.text.primary;\n  const zone = 'Europe/Amsterdam';\n  const bucket = context.grafana.replaceVariables('$bucket');\n  const from = Number(data.timeRange?.from?.valueOf());\n  const to = Number(data.timeRange?.to?.valueOf());\n  const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;\n  const names = { i1: 'import1', i2: 'import2', e1: 'export1', e2: 'export2', pv: 'solar' };\n  const keys = mode === 'solar' ? ['e1','e2','pv'] : mode === 'grid' ? ['i1','i2','e1','e2'] : Object.keys(names);\n  const noData = text => ({ animation: false, title: { text, left: 'center', top: 'middle', textStyle: {color, fontSize: 13, fontWeight: 'normal'} }, series: [] });\n  if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from || !['minute','hour','day','week','month'].includes(bucket)) return noData('Selecteer een geldig tijdvak.');\n  const wall = new Intl.DateTimeFormat('en-GB', {timeZone: zone, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'});\n  const wallDate = t => {\n    const p = Object.fromEntries(wall.formatToParts(t).filter(x=>x.type!=='literal').map(x=>[x.type, Number(x.value)]));\n    return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second);\n  };\n  // Convert a calendar midnight to an instant in Amsterdam. The date's own\n  // offset is used; local days can therefore contain 23 or 25 hours.\n  const midnight = w => {\n    let t = w;\n    for (let i=0;i<4;i++) t += w - wallDate(t);\n    return t;\n  };\n  const calendarStart = t => {\n    const d = new Date(wallDate(t));\n    d.setUTCHours(0,0,0,0);\n    if (bucket === 'month') d.setUTCDate(1);\n    if (bucket === 'week') d.setUTCDate(d.getUTCDate() - (d.getUTCDay()+6)%7);\n    return d.getTime();\n  };\n  const step = bucket === 'minute' ? MIN : bucket === 'hour' ? HOUR : null;\n  let w = step ? null : calendarStart(from);\n  let begin = step ? Math.floor(from/step)*step : midnight(w);\n  const bins = [];\n  while (begin < to) {\n    if (bins.length >= 1000) return noData('Te veel balken. Kies een groter interval of zoom in.');\n    let end;\n    if (step) end=begin+step;\n    else {\n      const d=new Date(w);\n      if(bucket==='month') d.setUTCMonth(d.getUTCMonth()+1);\n      else d.setUTCDate(d.getUTCDate()+(bucket==='week'?7:1));\n      w=d.getTime(); end=midnight(w);\n    }\n    if (end<=begin) return noData('Kalenderinterval kon niet worden bepaald.');\n    bins.push({a:Math.max(begin,from), b:Math.min(end,to), begin, partial:begin<from||end>to});\n    begin=end;\n  }\n  // The range response is aligned by Grafana. B and C are independent instant\n  // queries using PromQL @ at the selected endpoints; their response timestamps\n  // need not equal those endpoints. Retain the actual selected boundary instead.\n  const points = Object.fromEntries(keys.map(k=>[k,new Map()]));\n  const endpoint = {B:new Map(), C:new Map()};\n  const rangeTimes = new Set();\n  for(const frame of data.series || []) {\n    const tf = frame.fields?.find(f=>f.type==='time'||f.name==='Time');\n    const vf = frame.fields?.find(f=>f.type==='number'||f.name==='Value');\n    if(!tf||!vf) continue;\n    const key=keys.find(k=>names[k]===vf.labels?.energy_register);\n    if(!key) continue;\n    const ref=frame.refId;\n    if(ref==='B'||ref==='C') {\n      const v=vf.values[vf.values.length-1];\n      if(typeof v==='number'&&Number.isFinite(v)&&v>=0) endpoint[ref].set(key,v);\n    } else if(ref==='A') {\n      for(let i=0;i<tf.values.length;i++) {\n        const t=Number(tf.values[i]),v=vf.values[i];\n        if(!Number.isFinite(t)) continue;\n        rangeTimes.add(t);\n        if(t>from&&t<to) points[key].set(t,typeof v==='number'&&Number.isFinite(v)&&v>=0?v:null);\n      }\n    }\n  }\n  const times=[...rangeTimes].sort((a,b)=>a-b);\n  const observed=times.slice(1).map((t,i)=>t-times[i]).filter(x=>x>0).sort((a,b)=>a-b);\n  const requested=Number(data.request?.intervalMs);\n  const cadence=Math.max(10000, Number.isFinite(requested)&&requested>0\n    ? Math.min(observed[0]||requested,Math.max(10000,requested)*2)\n    : (observed[0]||10000));\n  if (step && cadence>step) return noData('Meetresolutie te grof voor dit interval. Zoom in.');\n  // A downsampled observation may straddle a calendar boundary. Linear\n  // interpolation is approximate; never bridge a missing query step/reset.\n  const maxGap=1.6*cadence;\n  const series={};\n  for(const k of keys) {\n    if(endpoint.B.has(k)) points[k].set(from,endpoint.B.get(k));\n    if(endpoint.C.has(k)) points[k].set(to,endpoint.C.get(k));\n    series[k]=[...points[k]].sort((a,b)=>a[0]-b[0]);\n  }\n  const lower=(s,t)=>{let l=0,r=s.length;while(l<r){const m=(l+r)>>1;if(s[m][0]<t)l=m+1;else r=m;}return l;};\n  function delta(s,a,b) {\n    const start=lower(s,a), end=lower(s,b);\n    const lo=s[start]?.[0]===a?start:start-1;\n    if(lo<0||end>=s.length||s[lo][0]>a||s[end][0]<b) return null;\n    if(s[lo][1]===null||s[end][1]===null) return null;\n    for(let i=lo+1;i<=end;i++) if(s[i][1]===null||s[i-1][1]===null||s[i][0]-s[i-1][0]>maxGap||s[i][1]<s[i-1][1]-1e-8) return null;\n    const at=(t,j)=>s[j][0]===t?s[j][1]:s[j-1][1]+(s[j][1]-s[j-1][1])*(t-s[j-1][0])/(s[j][0]-s[j-1][0]);\n    if(start===0&&s[start][0]!==a) return null;\n    const v=at(b,end)-at(a,start);\n    return v>=-1e-8?Math.max(0,v):null;\n  }\n  const add=(a,b)=>a===null||b===null?null:a+b;\n  const subtract=(a,b)=>a===null||b===null||a<b-1e-8?null:Math.max(0,a-b);\n  const labels = new Intl.DateTimeFormat('en-GB',{timeZone:zone,day:'2-digit',month:'2-digit',...(step?{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}:{}),...(bucket==='month'||to-from>365*DAY?{year:'numeric'}:{})});\n  const clock = new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'shortOffset'});\n  const monthLabel = new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit'});\n  const localLabel=t=>{\n    const p=Object.fromEntries((bucket==='month'?monthLabel:labels).formatToParts(t).map(x=>[x.type,x.value]));\n    if(bucket==='month')return p.year+'-'+p.month;\n    if(step)return (to-from>DAY?p.day+'-'+p.month+' ':'')+p.hour+':'+p.minute;\n    return (p.year?p.year+'-':'')+p.month+'-'+p.day;\n  };\n  const rows=bins.map((b,i)=>{\n    const d=Object.fromEntries(keys.map(k=>[k,delta(series[k],b.a,b.b)]));\n    const imp=mode==='solar'?null:add(d.i1,d.i2), exp=add(d.e1,d.e2);\n    const own=mode==='grid'?null:subtract(d.pv,exp);\n    const total=mode==='home'?add(imp,own):mode==='solar'&&own!==null?d.pv:null;\n    return {...b,i,label:localLabel(b.begin),imp,exp,own,total};\n  });\n  // ECharts categories must be unique even across a repeated DST hour.\n  const labelCounts=new Map();for(const r of rows)labelCounts.set(r.label,(labelCounts.get(r.label)||0)+1);\n  for(const r of rows) if(labelCounts.get(r.label)>1)r.label+=' '+clock.formatToParts(r.begin).find(x=>x.type==='timeZoneName').value;\n  // Unique category keys; labels remain human-readable even over multiple years.\n  const fmt=new Intl.NumberFormat('nl-NL',{maximumFractionDigits:bucket==='minute'?3:2});\n  const detail=new Intl.NumberFormat('nl-NL',{minimumFractionDigits:3,maximumFractionDigits:3});\n  const config=mode==='home'? [['Netafname','#5794F2','imp'],['Eigen zonnestroom','#EAB839','own']]:mode==='solar'?[['Direct gebruikt','#EAB839','own'],['Teruggeleverd','#73BF69','exp']]:[['Netafname','#5794F2','imp'],['Teruglevering','#73BF69','exp']];\n  // Keep the grid import visible if PV is unavailable. No total label is\n  // shown until both physical stack components are known; PV split is all-or-none.\n  const value=(r,k)=>mode==='solar'&&r.total===null?null:r[k];\n  const valid=rows.filter(r=>mode==='grid'?r.imp!==null&&r.exp!==null:r.total!==null);\n  if(!rows.some(r=>config.some(([, ,k])=>value(r,k)!==null)))return noData('Geen betrouwbare registerdata voor dit tijdvak.');\n  const total=valid.reduce((sum,r)=>sum+(mode==='grid'?r.imp:r.total),0);\n  const summary=valid.length===rows.length?(mode==='grid'?'Netafname: ':'Totaal: ')+detail.format(total)+' kWh':`${valid.length}/${rows.length} intervallen volledig; geen volledig totaal`;\n  const compact=context.panel.chart.getWidth()<600;\n  const seriesOpts=config.map(([name,fill,k])=>({name,type:'bar',...(mode==='grid'?{}:{stack:'energy'}),barMaxWidth:96,itemStyle:{color:fill},data:rows.map(r=>value(r,k)),label:{show:rows.length<=60,position:'inside',color:'#202020',fontSize:compact?9:11,formatter:p=>typeof p.value==='number'&&p.value>0?fmt.format(p.value):''},labelLayout:{hideOverlap:true}}));\n  if(mode!=='grid')seriesOpts.push({name:'Totaal',type:'scatter',symbolSize:1,silent:true,z:10,itemStyle:{color:'rgba(0,0,0,0)'},tooltip:{show:false},data:rows.map(r=>r.total===null?null:[String(r.i),r.total]),label:{show:rows.length<=60,position:'top',distance:5,color,fontWeight:'bold',formatter:p=>Array.isArray(p.value)?fmt.format(p.value[1])+' kWh':''},labelLayout:{hideOverlap:true}});\n  return {animation:false,backgroundColor:'transparent',textStyle:{color},title:{text:summary,left:10,top:2,textStyle:{color,fontSize:13,fontWeight:'normal'}},grid:{left:10,right:14,top:46,bottom:compact?72:54,containLabel:true},legend:{data:config.map(x=>x[0]),bottom:0,selectedMode:false,textStyle:{color}},tooltip:{trigger:'axis',renderMode:'richText',confine:true,axisPointer:{type:'shadow'},formatter:params=>{const r=rows[params[0]?.dataIndex];if(!r)return '';return [clock.format(r.a)+' – '+clock.format(r.b)+(r.partial?' (deelinterval)':''),...config.map(([n,,k])=>n+': '+(value(r,k)===null?'Geen data':detail.format(value(r,k))+' kWh')),...(mode==='grid'?[]:['Totaal: '+(r.total===null?'Geen data':detail.format(r.total)+' kWh')])].join('\\n');}},xAxis:{type:'category',data:rows.map(r=>String(r.i)),axisLabel:{color,hideOverlap:true,rotate:compact?30:0,formatter:k=>rows[Number(k)]?.label||''}},yAxis:{type:'value',min:0,max:({max})=>max>0?max*1.17:0.01,axisLabel:{color,formatter:v=>fmt.format(v)+' kWh'}},series:seriesOpts};\n})(context, 'grid');\n"
+      }
+    },
+    {
+      "id": 20,
+      "type": "text",
+      "title": "Leeshulp",
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 24,
+        "h": 5
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**Selecteer een periode en een interval.** Minuut: korte sessies; uur: daganalyse; dag/week/maand: langere perioden. De KPI’s gebruiken de meterstanden aan de gekozen grenzen; de grafieken groeperen met lokale kalendergrenzen (maandag is het begin van de week). Deelintervallen worden meegeteld. De grafiek kan bij langere perioden interpoleren tussen de meetpunten; sommen kunnen daarom afwijken van de KPI’s. Bij ontbrekende of onbetrouwbare waarden wordt geen volledig totaal getoond.\n\n**Woningverbruik = netafname + PV-opwek − teruglevering.** Dit veronderstelt één locatie zonder batterij. Voor een afzonderlijk apparaat is een eigen energiemeter nodig; vergelijk anders een testperiode met een vergelijkbare referentieperiode."
+      }
+    }
+  ]
+}
