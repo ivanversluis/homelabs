@@ -59,7 +59,11 @@ monthly cost estimates are illustrative, not supplier settlement.
 The existing single PromQL query labels cumulative series with `bill_item`.
 Grafana merges frames, formats sample timestamps in Europe/Amsterdam,
 groups by (month, bill_item), reduces first-to-last difference and pivots
-to named columns. The electricity and cost charts use the same grouped categorical month labels.
+to named columns. Grafana's Organize fields transformation sets the visible
+month label to `Maand` while retaining the internal `Time\\bill_item` field
+name. The solar renderer accepts either the raw matrix key or the renamed
+label; regression tests cover both, including displayName metadata.
+The electricity and cost charts use the same grouped categorical month labels.
 
 The six summary cards query the same cumulative register/cost expressions as
 the tables over the chosen range, with a one-hour minimum sampling interval.
