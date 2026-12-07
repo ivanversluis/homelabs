@@ -96,10 +96,6 @@ spec:
               mountPath: /etc/grafana/provisioning/datasources/datasources.yaml
               subPath: datasources.yaml
               readOnly: true
-            - name: dashboards-provider
-              mountPath: /etc/grafana/provisioning/dashboards/default.yaml
-              subPath: default.yaml
-              readOnly: true
             - name: alerting-contact-points
               mountPath: /etc/grafana/provisioning/alerting/contact-points.yaml
               subPath: contact-points.yaml
@@ -127,25 +123,6 @@ spec:
             - name: alerting-rules-pihole
               mountPath: /etc/grafana/provisioning/alerting/rules-pihole.yaml
               subPath: rules-pihole.yaml
-              readOnly: true
-            - name: dashboards-dns
-              mountPath: /var/lib/grafana/dashboards/DNS
-              readOnly: true
-            - name: dashboards-home
-              mountPath: /var/lib/grafana/dashboards/Home
-              readOnly: true
-            - name: dashboards-firewall-manager
-              mountPath: /var/lib/grafana/dashboards/Firewall Manager
-              readOnly: true
-            - name: dashboards-platform-services
-              mountPath: /var/lib/grafana/dashboards/Platform Services
-              readOnly: true
-            - name: dashboards-kubernetes
-              mountPath: /var/lib/grafana/dashboards/Kubernetes
-              readOnly: true
-            - name: dashboard-homelab-overview
-              mountPath: /var/lib/grafana/dashboards/homelab-overview.json
-              subPath: homelab-overview.json
               readOnly: true
             - name: data
               mountPath: /var/lib/grafana
@@ -177,9 +154,6 @@ spec:
         - name: datasources
           configMap:
             name: grafana-datasources
-        - name: dashboards-provider
-          configMap:
-            name: grafana-dashboards-provider
         - name: alerting-contact-points
           configMap:
             name: grafana-alerting-contact-points
@@ -201,154 +175,6 @@ spec:
         - name: alerting-rules-pihole
           configMap:
             name: grafana-alerting-rules-pihole
-        - name: dashboards-dns
-          projected:
-            sources:
-              - configMap:
-                  name: grafana-dashboard-coredns
-                  items:
-                    - key: coredns.json
-                      path: coredns.json
-              - configMap:
-                  name: grafana-dashboard-dns-overview
-                  items:
-                    - key: dns-overview.json
-                      path: dns-overview.json
-              - configMap:
-                  name: grafana-dashboard-pihole-client
-                  items:
-                    - key: pihole-client.json
-                      path: pihole-client.json
-              - configMap:
-                  name: grafana-dashboard-pihole
-                  items:
-                    - key: pihole.json
-                      path: pihole.json
-              - configMap:
-                  name: grafana-dashboard-unbound
-                  items:
-                    - key: unbound.json
-                      path: unbound.json
-        - name: dashboards-home
-          projected:
-            sources:
-              - configMap:
-                  name: grafana-dashboard-dsmr-energy
-                  items:
-                    - key: dsmr-energy.json
-                      path: dsmr-energy.json
-              - configMap:
-                  name: grafana-dashboard-home-energy-consumption
-                  items:
-                    - key: home-energy-consumption.json
-                      path: home-energy-consumption.json
-              - configMap:
-                  name: grafana-dashboard-home-energy-monthly
-                  items:
-                    - key: home-energy-monthly.json
-                      path: home-energy-monthly.json
-              - configMap:
-                  name: grafana-dashboard-home-energy-insights
-                  items:
-                    - key: home-energy-insights.json
-                      path: home-energy-insights.json
-              - configMap:
-                  name: grafana-dashboard-home-weather
-                  items:
-                    - key: home-weather.json
-                      path: home-weather.json
-              - configMap:
-                  name: grafana-dashboard-home-climate
-                  items:
-                    - key: home-climate.json
-                      path: home-climate.json
-              - configMap:
-                  name: grafana-dashboard-home-energy
-                  items:
-                    - key: home-energy.json
-                      path: home-energy.json
-              - configMap:
-                  name: grafana-dashboard-shelly
-                  items:
-                    - key: shelly-devices.json
-                      path: shelly-devices.json
-        - name: dashboards-firewall-manager
-          projected:
-            sources:
-              - configMap:
-                  name: grafana-dashboard-golden-signals
-                  items:
-                    - key: fm-golden-signals.json
-                      path: fm-golden-signals.json
-              - configMap:
-                  name: grafana-dashboard-overview
-                  items:
-                    - key: firewall-manager-overview.json
-                      path: firewall-manager-overview.json
-              - configMap:
-                  name: grafana-dashboard-red-method
-                  items:
-                    - key: fm-red-method.json
-                      path: fm-red-method.json
-              - configMap:
-                  name: grafana-dashboard-use-method
-                  items:
-                    - key: fm-use-method.json
-                      path: fm-use-method.json
-        - name: dashboards-platform-services
-          projected:
-            sources:
-              - configMap:
-                  name: grafana-dashboard-hashicorp-vault
-                  items:
-                    - key: hashicorp-vault.json
-                      path: hashicorp-vault.json
-              - configMap:
-                  name: grafana-dashboard-prometheus-storage
-                  items:
-                    - key: prometheus-storage.json
-                      path: prometheus-storage.json
-        - name: dashboards-kubernetes
-          projected:
-            sources:
-              - configMap:
-                  name: grafana-dashboard-kubernetes-longhorn
-                  items:
-                    - key: kubernetes-longhorn-scheduling.json
-                      path: kubernetes-longhorn-scheduling.json
-              - configMap:
-                  name: grafana-dashboard-kubernetes-node-resources
-                  items:
-                    - key: kubernetes-node-resource-capacity.json
-                      path: kubernetes-node-resource-capacity.json
-              - configMap:
-                  name: grafana-dashboard-kubernetes-pvc
-                  items:
-                    - key: kubernetes-pvc-capacity.json
-                      path: kubernetes-pvc-capacity.json
-              - configMap:
-                  name: grafana-dashboard-kubernetes-nodes
-                  items:
-                    - key: kubernetes-node-health.json
-                      path: kubernetes-node-health.json
-              - configMap:
-                  name: grafana-dashboard-kubernetes-platform
-                  items:
-                    - key: kubernetes-platform-overview.json
-                      path: kubernetes-platform-overview.json
-              - configMap:
-                  name: grafana-dashboard-kubernetes-time-sync
-                  items:
-                    - key: kubernetes-time-sync.json
-                      path: kubernetes-time-sync.json
-              - configMap:
-                  name: grafana-dashboard-kubernetes-workloads
-                  items:
-                    - key: kubernetes-workloads.json
-                      path: kubernetes-workloads.json
-        - name: dashboard-homelab-overview
-          configMap:
-            name: grafana-dashboard-homelab-overview
         - name: data
           persistentVolumeClaim:
             claimName: grafana-data

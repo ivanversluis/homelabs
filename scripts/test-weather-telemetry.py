@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Static regression test for the weather exporter, Vault, zero-trust and Grafana integration.
+"""Static regression test for the weather exporter, Vault, zero-trust and Prometheus integration.
 
 No Kubernetes or Vault credentials are needed. Requires PyYAML and kubectl kustomize.
 """
 from __future__ import annotations
 
-import json
 import subprocess
 from pathlib import Path
 
@@ -117,62 +116,4 @@ assert job["scrape_timeout"] == "10s"
 assert job["static_configs"][0]["targets"] == [
     "weather-prometheus-exporter.home-exporters.svc.cluster.local:9100"]
 
-dashboard = json.loads((OBS / "grafana/dashboards/home/home-weather.json").read_text())
-assert dashboard["uid"] == "home-weather"
-assert dashboard["timezone"] == "Europe/Amsterdam"
-assert dashboard["editable"] is False
-assert len({p["id"] for p in dashboard["panels"]}) == len(dashboard["panels"])
-assert len(dashboard["panels"]) >= 15
-assert "/d/home-weather" in (OBS / "grafana/dashboards/homelab-overview.json").read_text()
-forecast = next(p for p in dashboard["panels"] if p["title"].startswith("48-hour forecast"))
-assert forecast["type"] == "table"
-assert len(forecast["targets"]) == 5
-assert any(x["id"] == "joinByField" and x["options"]["byField"] == "horizon_hours"
-           for x in forecast["transformations"])
-forecast_metric_names = {
-    "weather_forecast_temperature_celsius", "weather_forecast_precipitation_mm",
-    "weather_forecast_cloud_cover_percent",
-    "weather_forecast_solar_radiation_watts_per_square_meter",
-    "weather_forecast_valid_timestamp_seconds",
-}
-assert all(any(name in t["expr"] for t in forecast["targets"])
-           for name in forecast_metric_names)
-for panel in dashboard["panels"]:
-    for target in panel.get("targets", []):
-        if "weather_" in target.get("expr", ""):
-            assert "last_over_time(" in target["expr"]
-            assert "[30m]" in target["expr"]
-            assert 'job="weather-prometheus-exporter"' in target["expr"]
-assert "52.3676" not in json.dumps(dashboard)
-assert "4.9041" not in json.dumps(dashboard)
-assert not any(key in json.dumps(dashboard) for key in (
-    "WEATHER_LATITUDE", "WEATHER_LONGITUDE"))
-# Weather forecasts are anchored by validity times and retain the detail table.
-visuals = [p for p in dashboard["panels"] if p["id"] in {26, 27, 28, 29}]
-assert len(visuals) == 4 and all(p["type"] == "barchart" for p in visuals)
-for p in visuals:
-    assert len(p["targets"]) == 2
-    assert all(t["instant"] and t["format"] == "table" for t in p["targets"])
-    assert "weather_forecast_valid_timestamp_seconds" in p["targets"][1]["expr"]
-    assert " * 1000" in p["targets"][1]["expr"]
-    assert p["options"]["xField"] == "Forecast time"
-    assert any(t["id"] == "joinByField" and t["options"]["byField"] == "horizon_hours" for t in p["transformations"])
-    assert any(t["id"] == "convertFieldType" for t in p["transformations"])
-    assert p["datasource"]["uid"] == "prometheus"
-ev = [p for p in dashboard["panels"] if p["id"] in {23, 24, 25}]
-assert len(ev) == 3 and sorted(p["type"] for p in ev) == ["gauge", "gauge", "stat"]
-solar_goal = next(v for v in dashboard["templating"]["list"] if v["name"] == "solar_goal_kwh_m2")
-assert solar_goal["type"] == "textbox" and solar_goal["current"]["value"] == "1.0"
-for p in ev:
-    expr = p["targets"][0]["expr"]
-    assert "weather_forecast_solar_radiation_watts_per_square_meter" in expr
-    assert "weather_up" in expr and "weather_last_success_timestamp_seconds" in expr
-    assert "up{" in expr and 'job="weather-prometheus-exporter"' in expr
-    assert "== 24" in expr and "[30m]" in expr and "$solar_goal_kwh_m2" in expr
-assert "(2[4-9]|3[0-9]|4[0-7])" in ev[1]["targets"][0]["expr"]
-assert "(2[4-9]|3[0-9]|4[0-7])" in ev[2]["targets"][0]["expr"]
-assert all(p["fieldConfig"]["defaults"]["max"] == 100 for p in ev if p["type"] == "gauge")
-assert "suffix: mm" in str(forecast["fieldConfig"]["overrides"])
-assert "suffix: W/m²" in str(forecast["fieldConfig"]["overrides"])
-
-print("PASS: Weather exporter: 15m scrape, Vault/registry wiring, isolated NetPol, Grafana 48h forecast and EV outlook")
+print("PASS: Weather exporter: 15m scrape, Vault/registry wiring, isolated NetPol, Prometheus scrape contract")

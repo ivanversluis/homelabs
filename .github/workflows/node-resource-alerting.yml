@@ -1,4 +1,4 @@
-name: Grafana dashboard and alerting validation
+name: Grafana infrastructure and alerting validation
 
 on:
   pull_request:
@@ -6,12 +6,10 @@ on:
       - platform/observability/grafana/**
       - platform/observability/kustomization.yaml
       - platform/observability/prometheus/prometheus.yml
-      - scripts/test-grafana-dashboards.py
-      - scripts/test-grafana-solar-chart.cjs
       - scripts/test-weather-telemetry.py
       - services/telemetry/home-exporters/weather-prometheus-exporter/**
       - services/telemetry/home-exporters/daikin-prometheus-exporter/daikin-prometheus-exporter-networkpolicy.yaml
-      - scripts/test-grafana-provisioning.py
+      - scripts/test-grafana-infrastructure.py
       - scripts/test-node-resource-alerting.py
       - scripts/test-pvc-capacity-alerting.py
       - scripts/test-longhorn-alerting.py
@@ -25,10 +23,15 @@ on:
       - platform/observability/grafana/**
       - platform/observability/kustomization.yaml
       - platform/observability/prometheus/prometheus.yml
-      - scripts/test-grafana-dashboards.py
-      - scripts/test-grafana-solar-chart.cjs
-      - scripts/test-grafana-provisioning.py
+      - scripts/test-grafana-infrastructure.py
       - scripts/test-node-resource-alerting.py
+      - scripts/test-pvc-capacity-alerting.py
+      - scripts/test-longhorn-alerting.py
+      - scripts/test-weather-telemetry.py
+      - platform/storage/longhorn/k8s/kustomization.yaml
+      - platform/storage/longhorn/k8s/monitoring-prometheus-netpol.yaml
+      - platform/observability/observability-netpol.yaml
+      - services/telemetry/home-exporters/weather-prometheus-exporter/**
       - .github/workflows/node-resource-alerting.yml
   workflow_dispatch:
 
@@ -54,20 +57,16 @@ jobs:
           awk '$2 == "prometheus-3.5.0.linux-amd64.tar.gz"' sha256sums.txt | sha256sum --check
           tar -xzf prometheus-3.5.0.linux-amd64.tar.gz --strip-components=1 prometheus-3.5.0.linux-amd64/promtool
           echo "$validation_tools_dir" >> "$GITHUB_PATH"
-      - name: Test PVC dashboard metrics and alert rules
+      - name: Test PVC metrics and alert rules
         run: python3 scripts/test-pvc-capacity-alerting.py
-      - name: Validate Longhorn scheduling dashboard, NetPol and alert semantics
+      - name: Validate Longhorn scheduling, NetPol and alert semantics
         run: python3 scripts/test-longhorn-alerting.py
-      - name: Test dashboard wiring and resource alert semantics
+      - name: Test resource alert wiring and semantics
         run: python3 scripts/test-node-resource-alerting.py
-      - name: Validate all dashboards and query regressions
-        run: python3 scripts/test-grafana-dashboards.py
-      - name: Test solar chart presentation logic (synthetic data)
-        run: node scripts/test-grafana-solar-chart.cjs
-      - name: Validate weather exporter Vault, NetPol, scrape and Grafana wiring
+      - name: Validate weather exporter Vault, NetPol and scrape contract
         run: python3 scripts/test-weather-telemetry.py
-      - name: Smoke-test provisioning with the configured Grafana image
-        run: python3 scripts/test-grafana-provisioning.py
+      - name: Validate Grafana infrastructure ownership boundary
+        run: python3 scripts/test-grafana-infrastructure.py
       - name: Render observability and Longhorn manifests
         run: |
           kubectl kustomize platform/observability > /tmp/observability.yaml

@@ -9,7 +9,7 @@ Observability is a Kubernetes platform capability and is stored under:
 ```text
 platform/observability/
 ├── prometheus/           # standalone Prometheus and static scrape config
-├── grafana/              # dashboards, datasource, OIDC configuration
+├── grafana/              # deployment, datasource, alerting and OIDC configuration
 ├── loki/                 # log aggregation
 ├── promtail/             # node log shipping
 ├── dns/                  # ServiceMonitors for DNS components
@@ -90,10 +90,7 @@ kubectl rollout status deployment/prometheus -n observability
 
 ## Dashboards and alerting
 
-The [dashboard catalogue](grafana-dashboards.md) describes folder navigation,
-metrics contracts, imported-dashboard migration and local/live validation.
-Dashboard JSON lives under `platform/observability/grafana/dashboards/`; Kustomize
-generates ConfigMaps and Grafana projects them into five domain folders.
+The [dashboard ownership guide](grafana-dashboards.md) describes the Git Sync boundary and validation. Dashboard definitions are managed only in the dedicated dashboard repository through Grafana Git Sync; this infrastructure repository provisions data sources, alerting and the Grafana workload. Dashboard edits do not roll Grafana.
 
 DNS dashboards include:
 

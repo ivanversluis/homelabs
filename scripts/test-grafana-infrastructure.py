@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Check infrastructure ownership boundaries after dashboard migration.
+
+Requires PyYAML, kubectl and promtool; no live cluster credentials needed.
+Dashboard definitions and their query/panel tests run in the Git Sync repository.
+"""
+import subprocess
+from pathlib import Path
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = ROOT / 'platform/observability'
+GRAFANA = BASE / 'grafana'
+
+def read(path):
+    return yaml.safe_load(path.read_text())
+
+assert not (GRAFANA / 'dashboards').exists(), 'Dashboard definitions belong in Git Sync'
+assert not (GRAFANA / 'dashboards-provider-configmap.yaml').exists()
+kust = read(BASE / 'kustomization.yaml')
+assert not any(g['name'].startswith('grafana-dashboard-') for g in kust.get('configMapGenerator', []))
+assert not any('dashboards-provider' in r for r in kust['resources'])
+assert 'default_home_dashboard_path' not in read(GRAFANA / 'configmap.yaml')['data']['grafana.ini']
+
+rendered = subprocess.check_output(['kubectl', 'kustomize', str(BASE)], text=True)
+objects = [o for o in yaml.safe_load_all(rendered) if o]
+cms = {o['metadata']['name']: o for o in objects if o['kind'] == 'ConfigMap'}
+assert not any(n.startswith('grafana-dashboard-') or n == 'grafana-dashboards-provider' for n in cms)
+deployment = next(o for o in objects if o['kind'] == 'Deployment' and o['metadata']['name'] == 'grafana')
+spec = deployment['spec']['template']['spec']
+container = next(c for c in spec['containers'] if c['name'] == 'grafana')
+volumes = {v['name']: v for v in spec['volumes']}
+mounts = {m['name']: m for m in container['volumeMounts']}
+assert volumes.keys() == mounts.keys()
+assert not any(n.startswith(('dashboard-', 'dashboards-')) for n in volumes)
+assert not any('/provisioning/dashboards' in m['mountPath'] or '/var/lib/grafana/dashboards' in m['mountPath'] for m in mounts.values())
+assert volumes['data']['persistentVolumeClaim']['claimName'] == 'grafana-data'
+assert mounts['data']['mountPath'] == '/var/lib/grafana'
+pvc = next(o for o in objects if o['kind'] == 'PersistentVolumeClaim' and o['metadata']['name'] == 'grafana-data')
+assert pvc['spec']['accessModes'] == ['ReadWriteOnce']
+assert pvc['spec']['resources']['requests']['storage'] == '2Gi'
+
+# Preserve file provisioning for non-dashboard resources and the signed plugin.
+env = {e['name']: e for e in container['env']}
+assert env['GF_PLUGINS_PREINSTALL']['value'] == 'volkovlabs-echarts-panel@7.3.0'
+assert not env.get('GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS')
+assert env['GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET'].get('valueFrom', {}).get('secretKeyRef')
+assert env['GRAFANA_DISCORD_WEBHOOK_URL'].get('valueFrom', {}).get('secretKeyRef')
+for name in ['config', 'datasources', 'alerting-contact-points', 'alerting-notification-policies',
+             'alerting-rules-longhorn', 'alerting-rules-pvc', 'alerting-rules-node-resources',
+             'alerting-rules-time-sync', 'alerting-rules-pihole']:
+    cm = cms[volumes[name]['configMap']['name']]
+    mount = mounts[name]
+    assert mount['readOnly'] and mount['subPath'] in cm['data']
+    if name.startswith('alerting-'):
+        assert mount['mountPath'].startswith('/etc/grafana/provisioning/alerting/')
+datasources = yaml.safe_load(cms[volumes['datasources']['configMap']['name']]['data']['datasources.yaml'])['datasources']
+assert any(d['uid'] == 'prometheus' and d['url'] == 'http://prometheus:9090' for d in datasources)
+assert any(d['uid'] == 'loki' for d in datasources)
+
+prometheus = read(BASE / 'prometheus/prometheus.yml')
+jobs = {j['job_name']: j for j in prometheus['scrape_configs']}
+assert jobs['daikin-prometheus-exporter']['scrape_interval'] == '30s'
+cadvisor = jobs['kubernetes-cadvisor']
+assert cadvisor['scheme'] == 'https' and cadvisor['tls_config']['ca_file']
+assert not cadvisor['tls_config'].get('insecure_skip_verify', False)
+assert cadvisor['authorization']['credentials_file']
+assert any(r.get('replacement') == '/api/v1/nodes/$1/proxy/metrics/cadvisor' for r in cadvisor['relabel_configs'])
+assert cadvisor['metric_relabel_configs'][0]['action'] == 'keep'
+try:
+    subprocess.run(['promtool', 'check', 'config', '--syntax-only', str(BASE / 'prometheus/prometheus.yml')],
+                   check=True, text=True, capture_output=True)
+except subprocess.CalledProcessError as exc:
+    details = (exc.stdout or '') + (exc.stderr or '')
+    if 'field kubernetes_sd_configs not found in type config.ScrapeConfig' in details:
+        print('Skipping config syntax check: installed promtool lacks kubernetes_sd_configs support')
+    else:
+        raise
+
+print('PASS: no legacy dashboard provisioning; Grafana PVC, datasource, alerting, plugin and scrape contracts retained')

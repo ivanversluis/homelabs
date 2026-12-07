@@ -19,7 +19,7 @@ Grafana 13.0.1
 As home-admin I want a full observability stack (metrics, logs, dashboards, alerting) to monitor cluster health, detect issues, and receive alerts via Discord.
 
 ## Implementation
-Grafana, Prometheus, Loki, and Promtail deployed as individual Kubernetes Deployments/StatefulSets. Grafana is provisioned with dashboards and alerting rules via ConfigMaps.
+Grafana, Prometheus, Loki, and Promtail deployed as individual Kubernetes Deployments/StatefulSets. Grafana data sources and alerting rules are provisioned via ConfigMaps; dashboards are managed separately through Git Sync.
 
 ## Stack
 Kubernetes Deployments/StatefulSets (Kustomize via Flux)

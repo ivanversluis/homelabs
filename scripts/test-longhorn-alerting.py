@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Validate Longhorn dashboard, alerting, scrape, and NetworkPolicy contracts.
+"""Validate Longhorn alert references, alerting, scrape, and NetworkPolicy contracts.
 
 Requires PyYAML and promtool; live cluster and Discord delivery need separate
-post-merge checks. Uses the actual Grafana provisioned expressions in promtool.
+post-merge checks. Uses the actual Grafana alert expressions in promtool.
 """
-import json
 import subprocess
 import tempfile
 from pathlib import Path
@@ -19,28 +18,6 @@ STORAGE = ROOT / "platform/storage/longhorn/k8s"
 def read(path):
     return yaml.safe_load(path.read_text())
 
-
-dashboard = json.loads((OBS / "grafana/dashboards/kubernetes/kubernetes-longhorn-scheduling.json").read_text())
-assert dashboard["uid"] == "k8s-longhorn-scheduling"
-assert dashboard["editable"] is False
-panels = {p["id"]: p for p in dashboard["panels"]}
-assert {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}.issubset(panels)
-assert panels[6]["type"] == "table" and panels[7]["type"] == "table"
-assert "joinByField" in [t["id"] for t in panels[6]["transformations"]]
-assert "longhorn_disk_status" in panels[7]["targets"][4]["expr"]
-assert "longhorn_node_status" in panels[3]["targets"][0]["expr"]
-assert "longhorn_disk_status" in panels[3]["targets"][0]["expr"]
-assert all(t["datasource"]["uid"] == "prometheus"
-           for p in panels.values() for t in p.get("targets", []))
-
-for name in ["kubernetes-node-resource-capacity.json", "kubernetes-platform-overview.json"]:
-    item = json.loads((OBS / "grafana/dashboards/kubernetes" / name).read_text())
-    assert any(l.get("url") == "/d/k8s-longhorn-scheduling" for l in item["links"])
-root = json.loads((OBS / "grafana/dashboards/homelab-overview.json").read_text())
-assert any(l.get("url") == "/d/k8s-longhorn-scheduling" for l in root["links"])
-for uid in [root, json.loads((OBS / "grafana/dashboards/kubernetes/kubernetes-node-resource-capacity.json").read_text())]:
-    assert any("longhorn_node_status" in t.get("expr", "")
-               for p in uid["panels"] for t in p.get("targets", []))
 
 job = next(j for j in read(OBS / "prometheus/prometheus.yml")["scrape_configs"]
            if j["job_name"] == "longhorn-manager")
@@ -93,8 +70,8 @@ for title, (threshold, operator, duration) in expected.items():
     assert c["type"] == "threshold" and c["expression"] == "B"
     assert c["conditions"][0]["evaluator"] == {"params": [threshold], "type": operator}
     assert r["noDataState"] == "NoData" and r["execErrState"] == "Alerting"
-    assert r["annotations"]["__dashboardUid__"] == dashboard["uid"]
-    assert int(r["annotations"]["__panelId__"]) in panels
+    assert r["annotations"]["__dashboardUid__"] == "k8s-longhorn-scheduling"
+    assert int(r["annotations"]["__panelId__"]) > 0
     assert r["labels"]["component"] == "longhorn"
     prom_rules.append({"alert": title, "expr": f"({a['expr']}) { '<' if operator == 'lt' else '>' } {threshold}",
                        "for": duration, "labels": r["labels"]})
@@ -105,12 +82,8 @@ mounts = {m["name"]: m for m in dep["spec"]["template"]["spec"]["containers"][0]
 assert volumes["alerting-rules-longhorn"]["configMap"]["name"] == "grafana-alerting-rules-longhorn"
 assert mounts["alerting-rules-longhorn"]["subPath"] == "rules-longhorn.yaml"
 assert mounts["alerting-rules-longhorn"]["readOnly"]
-assert any(s["configMap"]["name"] == "grafana-dashboard-kubernetes-longhorn"
-           for s in volumes["dashboards-kubernetes"]["projected"]["sources"])
 obs_kust = read(OBS / "kustomization.yaml")
 assert "grafana/alerting-rules-longhorn-configmap.yaml" in obs_kust["resources"]
-assert any(g["name"] == "grafana-dashboard-kubernetes-longhorn"
-           for g in obs_kust["configMapGenerator"])
 
 # Synthetic three-node regression: a disk on worker03 is 75% full and
 # unschedulable, leaving two nodes eligible (the reported real-world failure).
@@ -174,4 +147,4 @@ with tempfile.TemporaryDirectory() as temp:
     }))
     subprocess.run(["promtool", "test", "rules", "tests.yaml"], cwd=temp, check=True)
 
-print("PASS: Longhorn dashboard, per-manager scrape, scoped NetworkPolicy, 11 alerts and PromQL fixtures")
+print("PASS: Longhorn alert references, per-manager scrape, scoped NetworkPolicy, 11 alerts and PromQL fixtures")
