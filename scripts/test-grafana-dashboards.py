@@ -30,7 +30,8 @@ def panels(dashboard):
 
 
 def expand(expr, values=None):
-    values = {'__rate_interval': '5m', '__interval': '5m', 'namespace': '.*', 'pvc': '.*',
+    values = {'__rate_interval': '5m', '__interval': '5m', '__interval_ms': '300000',
+              'namespace': '.*', 'pvc': '.*',
               'pod': '.*', 'node': '.*', 'device': '.*', 'client': 'client-a',
               'device_id': '.*', 'solar_goal_kwh_m2': '1.0', '__from': '0', '__to': '300',
               '__range_s': '300', 'elec_t1_eur_kwh': '0.2703',
@@ -128,12 +129,14 @@ monthly_vars = {v['name']: v for v in monthly['templating']['list']}
 assert all(v['hide'] == 3 for v in monthly_vars.values()), 'Use Grafana Controls menu'
 assert all(v['skipUrlSync'] for n, v in monthly_vars.items() if n != 'shelly_device_id')
 room = monthly_vars['shelly_device_id']
-assert room['allValue'] == '__unconfigured_room__'
-assert room['current']['value'] == '$__all'
-assert room['current']['text'] == 'All'
-assert room['includeAll'] is True
+# The owner explicitly approved the existing default room selector.
+# Keep the identifier in dashboard configuration only, not in test fixtures.
+assert room['type'] == 'query'
+assert room['current']['value'] not in ('', '$__all', '__unconfigured_room__')
+assert room['current']['text'] == room['current']['value']
+assert room['includeAll'] is False and room['multi'] is False
 assert room['skipUrlSync'] is False
-assert room['options'] == [], 'Do not persist site-specific sensor identifiers'
+assert room['options'] == []
 for name in ('gas_eur_m3', 'elec_t1_eur_kwh', 'elec_t2_eur_kwh', 'credit_t1_eur_kwh',
              'credit_t2_eur_kwh', 'feedin_fee_eur_kwh', 'gas_fixed_eur_day', 'elec_fixed_eur_day'):
     assert monthly_vars[name]['current']['value'] == energy_vars[name]['current']['value']
@@ -197,6 +200,15 @@ assert electricity['type'] == 'barchart'
 assert electricity['options']['stacking'] == 'none'
 assert 'Totaal woningverbruik (kWh)' in electricity['targets'][0]['expr']
 assert monthly_panels[23]['options']['stacking'] == 'normal'
+solar = monthly_panels[23]
+assert solar['options']['showValue'] == 'auto'
+assert solar['options']['tooltip']['mode'] == 'multi'
+assert 'Totaal PV-opwek (kWh)' in solar['targets'][0]['expr']
+solar_total = next(o for o in solar['fieldConfig']['overrides']
+                   if o['matcher']['options'] == 'Totaal PV-opwek (kWh)')
+assert any(p['id'] == 'custom.hideFrom' and p['value'] ==
+           {'viz': True, 'legend': True, 'tooltip': False}
+           for p in solar_total['properties']), 'PV total must never be double-stacked'
 assert monthly_panels[24]['transformations'][5]['options']['alias'] == 'Totaal (EUR)'
 for panel_id in (31, 32):
     assert monthly_panels[panel_id]['options']['footer']['show'] is True
@@ -208,7 +220,7 @@ assert 'feedin_fee_eur_kwh' in monthly_panels[32]['targets'][0]['expr']
 assert 'tax_reduction_eur_day' in monthly_panels[32]['targets'][0]['expr']
 assert 'fixed_cost_detail' in monthly_panels[32]['targets'][0]['expr']
 climate = monthly_panels[56]['targets']
-assert len(climate) == 3 and all(t['range'] and not t['instant'] for t in climate)
+assert len(climate) == 4 and all(t['range'] and not t['instant'] for t in climate)
 assert '${shelly_device_id:regex}' in climate[0]['expr']
 assert 'daikin_outdoor_temperature_celsius' in climate[1]['expr']
 assert 'weather_temperature_celsius' in climate[2]['expr']
@@ -218,6 +230,23 @@ assert monthly_panels[56]['fieldConfig']['defaults']['thresholds'] == {
         {'color': '#F2495C20', 'value': None},
         {'color': '#FADE2A16', 'value': 5}]}
 assert monthly_panels[56]['fieldConfig']['defaults']['custom']['thresholdsStyle']['mode'] == 'area'
+assert monthly_panels[56]['interval'] == '1h'
+assert climate[3]['interval'] == '1h'
+assert climate[3]['legendFormat'] == 'Gasverbruik'
+assert 'dsmr_gas_total_m3' in climate[3]['expr']
+assert '${__interval}' in climate[3]['expr'] and '${__interval_ms}' in climate[3]['expr']
+climate_overrides = {
+    o['matcher']['options']: {p['id']: p['value'] for p in o['properties']}
+    for o in monthly_panels[56]['fieldConfig']['overrides']
+}
+for temperature in ('Woonkamer', 'Buiten · Daikin', 'Buiten · Open-Meteo'):
+    assert climate_overrides[temperature]['custom.thresholdsStyle']['mode'] == 'area'
+gas_style = climate_overrides['Gasverbruik']
+assert gas_style['custom.axisPlacement'] == 'right'
+assert gas_style['unit'].startswith('suffix:')
+assert gas_style['custom.thresholdsStyle']['mode'] == 'off'
+assert gas_style['custom.spanNulls'] is False
+assert gas_style['custom.drawStyle'] == 'line'
 assert '/d/home-energy-monthly' in paths['homelab-overview'].read_text()
 assert 'grafana-dashboard-home-energy-monthly' in str(read_yaml(BASE / 'kustomization.yaml'))
 assert all(not l['includeVars'] for l in monthly['links'])
@@ -433,6 +462,53 @@ test_cases.extend([
          check(query('home-energy-monthly', 56, values={'shelly_device_id': 'fixture-room'}), 20),
          {'expr': query('home-energy-monthly', 56, values={'shelly_device_id': '__unconfigured_room__'}),
           'eval_time': '5m', 'exp_samples': []}]},
+])
+
+# Meter deltas expressed as an hourly rate at both short and long query steps.
+# This is a consumption proxy, not a burner-state metric.
+hourly_fixture = [
+    {'series': 'dsmr_gas_total_m3{job="dsmr-p1-prometheus-exporter"}',
+     'values': '_ 100 102 104 106 108'},
+]
+def gas_rate_query(step, millis):
+    return query('home-energy-monthly', 56, target=3,
+                 values={'__interval': step, '__interval_ms': str(millis)})
+
+test_cases.extend([
+    {'name': 'gas overlay normalizes hourly and three-hour intervals',
+     'interval': '1h', 'input_series': hourly_fixture,
+     'promql_expr_test': [
+         {'expr': gas_rate_query('1h', 3600000), 'eval_time': '1h',
+          'exp_samples': []},
+         {'expr': gas_rate_query('1h', 3600000), 'eval_time': '2h',
+          'exp_samples': [{'labels': '{}', 'value': 2}]},
+         {'expr': gas_rate_query('3h', 10800000), 'eval_time': '4h',
+          'exp_samples': [{'labels': '{}', 'value': 2}]}]},
+    {'name': 'gas overlay does not turn a meter reset into negative use',
+     'interval': '1h', 'input_series': [
+         {'series': 'dsmr_gas_total_m3{job="dsmr-p1-prometheus-exporter"}',
+          'values': '100 102 1 3'}],
+     'promql_expr_test': [
+         {'expr': gas_rate_query('1h', 3600000), 'eval_time': '2h',
+          'exp_samples': []}]},
+    {'name': 'solar total equals direct and exported registers on shared coverage',
+     'interval': '1m', 'input_series': monthly_meter_fixture,
+     'promql_expr_test': [
+         {'expr': query('home-energy-monthly', 23), 'eval_time': '5m',
+          'exp_samples': [
+              {'labels': '{bill_item="Direct gebruikt (kWh)"}', 'value': 60},
+              {'labels': '{bill_item="Teruggeleverd (kWh)"}', 'value': 35},
+              {'labels': '{bill_item="Totaal PV-opwek (kWh)"}', 'value': 95}]}]},
+    {'name': 'solar chart requires production as well as export for split',
+     'interval': '1m', 'input_series': monthly_meter_fixture[:-1],
+     'promql_expr_test': [
+         {'expr': query('home-energy-monthly', 23), 'eval_time': '5m',
+          'exp_samples': []}]},
+    {'name': 'solar chart does not invent an export component',
+     'interval': '1m', 'input_series': monthly_meter_fixture[:3] + monthly_meter_fixture[4:],
+     'promql_expr_test': [
+         {'expr': query('home-energy-monthly', 23), 'eval_time': '5m',
+          'exp_samples': []}]},
 ])
 
 # Missing start-of-range measurements are normal during installation or

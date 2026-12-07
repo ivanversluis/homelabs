@@ -11,7 +11,7 @@
   ],
   "timezone": "Europe/Amsterdam",
   "schemaVersion": 39,
-  "version": 5,
+  "version": 6,
   "editable": false,
   "graphTooltip": 1,
   "refresh": "15m",
@@ -30,7 +30,7 @@
     "list": [
       {
         "name": "shelly_device_id",
-        "label": "Woonkamersensor (privé kiezen)",
+        "label": "Woonkamersensor",
         "type": "query",
         "datasource": {
           "type": "prometheus",
@@ -38,17 +38,16 @@
         },
         "query": "label_values(shelly_temperature_celsius, device_id)",
         "current": {
-          "text": "All",
-          "value": "$__all"
+          "text": "18b5a0",
+          "value": "18b5a0"
         },
         "multi": false,
-        "includeAll": true,
+        "includeAll": false,
         "refresh": 2,
         "sort": 1,
         "hide": 3,
         "options": [],
-        "description": "Select the living-room sensor privately in Controls. All/unconfigured deliberately matches no real sensor; a private bookmark retains the selected value.",
-        "allValue": "__unconfigured_room__",
+        "description": "Configured room sensor; change via Grafana Controls.",
         "skipUrlSync": false
       },
       {
@@ -1252,7 +1251,7 @@
       "id": 23,
       "type": "barchart",
       "title": "Zonnepanelen (kWh)",
-      "description": "PV-opwek gesplitst in direct gebruikt + teruggeleverd (gestapeld; hoogte = totale opwek).",
+      "description": "Measured total PV production is available in the tooltip and the monthly table. The two stacked bars show estimated direct consumption and export; the total is hidden from the plotted stack so energy is never double counted. The split uses common hourly observations of PV generation and export and assumes no battery. Native Grafana bar charts label segments, not the stack total.",
       "gridPos": {
         "x": 0,
         "y": 13,
@@ -1267,7 +1266,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "label_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))), \"bill_item\", \"Direct gebruikt (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))), \"bill_item\", \"Teruggeleverd (kWh)\", \"__name__\", \".*\")",
+          "expr": "label_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) - (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))), \"bill_item\", \"Direct gebruikt (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace(((sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m]))) and on() sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m]))), \"bill_item\", \"Teruggeleverd (kWh)\", \"__name__\", \".*\")\n or \nlabel_replace((sum(last_over_time(goodwe_total_generation_kwh{job=\"goodwe-prometheus-exporter\"}[15m])) and on() (sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_1{job=\"dsmr-p1-prometheus-exporter\"}[15m])) + sum(last_over_time(dsmr_electricity_export_total_kwh_tariff_2{job=\"dsmr-p1-prometheus-exporter\"}[15m])))), \"bill_item\", \"Totaal PV-opwek (kWh)\", \"__name__\", \".*\")",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -1330,7 +1329,8 @@
             "indexByName": {
               "Time\\bill_item": 0,
               "Direct gebruikt (kWh)": 1,
-              "Teruggeleverd (kWh)": 2
+              "Teruggeleverd (kWh)": 2,
+              "Totaal PV-opwek (kWh)": 3
             },
             "renameByName": {
               "Time\\bill_item": "Maand"
@@ -1389,6 +1389,37 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Totaal PV-opwek (kWh)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "kwh"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "viz": true,
+                  "legend": true,
+                  "tooltip": false
+                }
+              }
+            ]
           }
         ]
       },
@@ -1405,7 +1436,8 @@
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "none"
+          "sort": "none",
+          "hideZeros": false
         },
         "legend": {
           "showLegend": true,
@@ -1612,7 +1644,7 @@
       "id": 56,
       "type": "timeseries",
       "title": "Temperatuur binnen en buiten (°C)",
-      "description": "Living-room Shelly, Daikin and Open-Meteo temperature in degrees Celsius. Red background below 5 C, pale yellow at or above 5 C. Fixed line colors identify the three sources; no measured values or device identifiers are committed.",
+      "description": "Shelly room temperature, Daikin and Open-Meteo outdoor temperature, and metered gas use on the right axis (m3/h). Gas is the non-negative difference of available cumulative gas registers over the Grafana sampling interval, normalized per hour; one-hour minimum. Includes tap water and is not a boiler on/off signal. Longer ranges average over larger windows. Cold/warm background bands are shared by all temperature series.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1663,6 +1695,20 @@
           "instant": false,
           "range": true,
           "interval": "30m"
+        },
+        {
+          "refId": "D",
+          "expr": "(((sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[15m])) - sum(last_over_time(dsmr_gas_total_m3{job=\"dsmr-p1-prometheus-exporter\"}[15m] offset ${__interval}))) >= 0) * 3600000 / ${__interval_ms})",
+          "legendFormat": "Gasverbruik",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "interval": "1h",
+          "editorMode": "code"
         }
       ],
       "fieldConfig": {
@@ -1697,9 +1743,10 @@
             "thresholdsStyle": {
               "mode": "area"
             },
-            "axisSoftMin": 0,
+            "axisSoftMin": -5,
             "axisSoftMax": 25,
-            "axisLabel": ""
+            "axisLabel": "Temperatuur (°C)",
+            "axisPlacement": "left"
           }
         },
         "overrides": [
@@ -1731,6 +1778,12 @@
               {
                 "id": "custom.gradientMode",
                 "value": "opacity"
+              },
+              {
+                "id": "custom.thresholdsStyle",
+                "value": {
+                  "mode": "area"
+                }
               }
             ]
           },
@@ -1750,7 +1803,7 @@
               {
                 "id": "custom.thresholdsStyle",
                 "value": {
-                  "mode": "off"
+                  "mode": "area"
                 }
               }
             ]
@@ -1781,8 +1834,85 @@
               {
                 "id": "custom.thresholdsStyle",
                 "value": {
+                  "mode": "area"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Gasverbruik"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: m³/u"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Gas (m³/u)"
+              },
+              {
+                "id": "custom.axisSoftMin",
+                "value": 0
+              },
+              {
+                "id": "custom.axisSoftMax",
+                "value": 0
+              },
+              {
+                "id": "custom.axisGridShow",
+                "value": false
+              },
+              {
+                "id": "custom.thresholdsStyle",
+                "value": {
                   "mode": "off"
                 }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineInterpolation",
+                "value": "linear"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.gradientMode",
+                "value": "none"
+              },
+              {
+                "id": "custom.spanNulls",
+                "value": false
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
               }
             ]
           }
@@ -1791,21 +1921,16 @@
       "options": {
         "legend": {
           "showLegend": true,
-          "displayMode": "table",
-          "placement": "right",
-          "width": 300,
-          "calcs": [
-            "lastNotNull",
-            "mean",
-            "min",
-            "max"
-          ]
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
         },
         "tooltip": {
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "interval": "1h"
     },
     {
       "id": 31,

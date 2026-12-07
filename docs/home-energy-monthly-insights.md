@@ -14,11 +14,18 @@ default rather than carrying a previous dashboard's time range.
   generation, grid export and estimated energy cost over the observed interval.
 - Four monthly bar charts show gas, electricity (including total household
   use), PV self-consumption/export, and estimated costs. Solar bars are stacked;
-  the electricity and cost totals are distinct grouped bars.
+  the electricity and cost totals are distinct grouped bars. The solar
+  tooltip also reports total measured PV generation; the total is not
+  plotted as a third stacked series. The native Grafana bar chart does
+  not support a separate total label above each stacked bar.
 - One graph compares the selected Shelly room temperature, Daikin outdoor
   temperature and Open-Meteo outdoor temperature. The 30-minute lookback
   accommodates the weather exporter's 15-minute scrape interval. A subtle
-  red background marks temperatures below 5 C; pale yellow marks 5 C and above.
+  red background marks temperatures below 5 C; pale yellow marks 5 C and above,
+  including when the room sensor is unavailable. A gas-use line on the right
+  axis (m3/h) uses the selected time resolution, at least one hour, to correlate
+  heating demand with outdoor and room temperatures. It also includes domestic
+  hot water, so it is not direct evidence of burner state.
 - Two monthly tables retain meter/contract detail and a totals footer.
   Important totals appear first; horizontal scrolling reveals additional fields.
 - Long guides, diagnostics and heating scenarios remain in the technical
@@ -32,13 +39,10 @@ The gas and electricity rates reuse the existing illustrative defaults
 from `home-energy-insights`. They are not verified contract rates. Enter
 actual values privately. Price/scenario inputs are excluded from URL sync.
 
-For the room graph, select the desired Shelly device in Controls.
-The default All option deliberately matches no real sensor; it must never
-average unrelated rooms. The sensor selector alone supports URL sync so
-an authenticated user can keep the selected sensor in a **private**
-browser bookmark. Do not copy that URL into a public issue or repository.
-A site-specific default sensor cannot be provisioned from this public
-dashboard without a separate private configuration source.
+The room selector retains the owner's explicitly approved existing default.
+Select a different device in Controls if needed. The sensor selector alone
+supports URL sync. Do not copy private dashboard URLs, other device IDs,
+addresses, or live measurements into issues or the public repository.
 
 The default fixed-cost mode uses the existing aggregate gas daily rate
 and net electricity daily rate. Switch **Vaste kosten uitsplitsen** to
@@ -96,9 +100,14 @@ are unchanged. Run the existing Grafana dashboard and provisioning tests.
 After reconciliation:
 1. Open from Home and confirm the six calendar months and compact controls.
 2. Check summary totals and bars for both the default range and a completed month. Select a range starting before telemetry collection to confirm the cards show the observed interval, and an entirely empty range to confirm no fake zero.
-3. Select the private room sensor and compare all three temperature lines.
-4. Verify the illustrative tariffs, fixed-cost mode and cost-table subtotals.
-5. Check on a narrow phone screen; wide detail tables scroll horizontally.
+3. Verify the three temperature lines and the separate gas-rate axis. Compare
+   a 24-hour view with the hourly gas chart; on longer ranges gas values are
+   normalized over wider sample intervals. Confirm the temperature bands
+   remain visible when room measurements are missing.
+4. Hover a solar bar and check total production equals direct use plus export
+   over the same observed interval. Missing PV/export must not invent a split.
+5. Verify the illustrative tariffs, fixed-cost mode and cost-table subtotals.
+6. Check on a narrow phone screen; wide detail tables scroll horizontally.
 
-No private device ID, address, actual meter reading or home URL should be
-committed to Git.
+Apart from the specifically approved room selector already in use, no private
+device ID, address, actual meter reading or home URL should be committed to Git.
