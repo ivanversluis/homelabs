@@ -9,13 +9,35 @@ const dashboard = JSON.parse(fs.readFileSync(path.join(__dirname,
   '../platform/observability/grafana/dashboards/home/home-energy-monthly.json'), 'utf8'));
 const panel = dashboard.panels.find(p => p.id === 23);
 const script = new vm.Script('(function(context) { ' + panel.options.getOption + '\n})(context)');
-function run(rows, width = 800, dark = false) {
+function run(rows, width = 800, dark = false, shape = 'matrix') {
   const names = ['Maand', 'Direct gebruikt (kWh)', 'Teruggeleverd (kWh)', 'Totaal PV-opwek (kWh)'];
+  const fields = names.map((name, i) => ({ name, values: rows.map(r => r[i]) }));
+  // Actual Grafana groupingToMatrix -> organize output: field.name remains
+  // the raw key; the renamed label exists in config/state. The previous
+  // synthetic fixture incorrectly replaced the internal name itself.
+  if (shape !== 'renamed') {
+    fields[0].name = 'Time\\bill_item';
+    if (shape !== 'raw') {
+      fields[0].config = { displayName: 'Maand' };
+      fields[0].state = { displayName: 'Maand' };
+    }
+  }
+  if (shape === 'display') {
+    fields[0].name = 'other-internal-key';
+    delete fields[0].state;
+  }
+  if (shape === 'state') {
+    fields[0].name = 'other-internal-key';
+    delete fields[0].config;
+  }
+  if (shape === 'missing') fields.pop();
+  if (shape === 'shuffled') fields.reverse();
   const context = {
     grafana: { theme: { colors: { text: { primary: dark ? '#eeeeee' : '#222222' } } } },
-    panel: { chart: { getWidth: () => width }, data: { series: [{
-      fields: names.map((name, i) => ({ name, values: rows.map(r => r[i]) }))
-    }] } }
+    panel: { chart: { getWidth: () => width }, data: { series: [
+      { fields: [{ name: 'unrelated', values: [1] }] },
+      { fields }
+    ] } }
   };
   return script.runInNewContext({context}, {timeout: 1000});
 }
@@ -56,4 +78,14 @@ assert.equal(run([]).title.text, 'Geen data');
 const mobile = run([['2000-01', 60, 40, 100]], 350, true);
 assert.equal(mobile.xAxis.axisLabel.rotate, 30);
 assert.equal(mobile.series[2].label.color, '#eeeeee');
-console.log('PASS: solar chart stack, independent total labels, missing/reset data, zero, tooltip and mobile options');
+// Exercise Grafana's raw matrix field, display aliases and reordered columns.
+for (const shape of ['matrix', 'raw', 'renamed', 'display', 'state', 'shuffled']) {
+  const result = run([['2000-02', 20, 10, 30], ['2000-01', 60, 40, 100]], 800, false, shape);
+  assert.equal(result.series.length, 3, shape);
+  assert.equal(result.xAxis.data.join(','), '2000-01,2000-02', shape);
+  assert.equal(result.series[0].data[0], 60, shape);
+  assert.equal(result.series[1].data[0], 40, shape);
+  assert.equal(result.series[2].data[0][1], 100, shape);
+}
+assert.equal(run([['2000-01', 60, 40, 100]], 800, false, 'missing').title.text, 'Geen data');
+console.log('PASS: solar chart real matrix field aliases, stack, totals, missing/reset data, zero, tooltip and mobile options');
