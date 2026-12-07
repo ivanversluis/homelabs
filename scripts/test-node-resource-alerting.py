@@ -4,7 +4,6 @@
 Requires PyYAML and promtool. This does not claim to test a live Grafana or Discord.
 """
 import copy
-import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -22,8 +21,6 @@ def read(name):
 
 cm = read('alerting-rules-node-resources-configmap.yaml')
 group = yaml.safe_load(cm['data']['rules-node-resources.yaml'])['groups'][0]
-dashboard = json.loads((GRAFANA / 'dashboards/kubernetes/kubernetes-node-resource-capacity.json').read_text())
-panels = {p['id']: p for p in dashboard['panels']}
 expected = {'NodeCPUUsageHigh': (90, '30m'), 'NodeMemoryUsageHigh': (85, '4h'), 'NodeRootDiskUsageHigh': (70, '4h')}
 assert len(group['rules']) == 3
 assert group['interval'] == '1m'
@@ -39,13 +36,9 @@ for rule in group['rules']:
     assert c['type'] == 'threshold' and c['expression'] == 'B'
     assert rule['noDataState'] == 'NoData' and rule['execErrState'] == 'Alerting'
     assert rule['labels']['severity'] == 'warning'
-    assert rule['annotations']['__dashboardUid__'] == dashboard['uid']
-    panel = panels[int(rule['annotations']['__panelId__'])]
-    assert panel['targets'][0]['expr'] == a['expr']
-    assert panel['fieldConfig']['defaults']['thresholds']['steps'][1]['value'] == threshold
-    history = panels[panel['id'] + 3]
-    assert history['targets'][0]['expr'] == a['expr']
-    assert history['fieldConfig']['defaults']['custom']['thresholdsStyle']['mode'] == 'line'
+    assert rule['annotations']['__dashboardUid__'] == 'k8s-node-resource-capacity'
+    expected_panel = {'NodeCPUUsageHigh': 1, 'NodeMemoryUsageHigh': 2, 'NodeRootDiskUsageHigh': 3}
+    assert int(rule['annotations']['__panelId__']) == expected_panel[rule['title']]
     exported.append({'alert': rule['title'], 'expr': '(' + a['expr'] + f') > {threshold}', 'for': duration, 'labels': rule['labels']})
 
 deployment = list(yaml.safe_load_all((GRAFANA / 'deployment.yaml').read_text()))[0]
@@ -59,13 +52,6 @@ for name, key, filename in [('alerting-rules-node-resources', 'rules-node-resour
     mount = next(m for m in mounts if m['name'] == name)
     assert mount['readOnly'] and mount['subPath'] == key
     assert mount['mountPath'].endswith('/' + key)
-generator = next(g for g in yaml.safe_load((BASE / 'kustomization.yaml').read_text())['configMapGenerator'] if g['name'] == 'grafana-dashboard-kubernetes-node-resources')
-assert generator['files'] == ['kubernetes-node-resource-capacity.json=grafana/dashboards/kubernetes/kubernetes-node-resource-capacity.json']
-source = next(s['configMap'] for s in volumes['dashboards-kubernetes']['projected']['sources'] if s['configMap']['name'] == generator['name'])
-assert source['items'] == [{'key': 'kubernetes-node-resource-capacity.json', 'path': 'kubernetes-node-resource-capacity.json'}]
-mount = next(m for m in mounts if m['name'] == 'dashboards-kubernetes')
-assert mount['readOnly'] and 'subPath' not in mount
-assert mount['mountPath'] == '/var/lib/grafana/dashboards/Kubernetes'
 contact = yaml.safe_load(read('alerting-contact-points-configmap.yaml')['data']['contact-points.yaml'])['contactPoints'][0]
 receiver = contact['receivers'][0]
 assert contact['name'] == 'discord-primary' and receiver['disableResolveMessage'] is False
@@ -74,7 +60,7 @@ for text in ['.Status', '.Labels.alertname', '.Labels.instance', '.Labels.severi
     assert text in receiver['settings']['message']
 policy = yaml.safe_load(read('alerting-notification-policies-configmap.yaml')['data']['notification-policies.yaml'])['policies'][0]
 assert policy['receiver'] == 'discord-primary' and policy['group_by'] == ['alertname', 'instance']
-print('Grafana dashboard, thresholds, label-preserving expressions, mounts, and Discord wiring: PASS', flush=True)
+print('Grafana alert references, thresholds, label-preserving expressions, mounts, and Discord wiring: PASS', flush=True)
 
 # Use real metric inputs with two instances: worker01 breaches, worker02 stays
 # healthy. Also include a different scrape job to prove it is not alerted on.

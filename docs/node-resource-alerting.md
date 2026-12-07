@@ -46,16 +46,10 @@ kubectl logs -n observability deployment/grafana --since=10m | \
   rg -i 'provision|alert|error'
 ```
 
-Dashboard ConfigMaps are now generated from JSON with content hashes and mounted
-through a directory projection. Dashboard edits change the pod template and roll
-Grafana automatically. The alert-rule/contact-point ConfigMaps still use static
-`subPath` mounts: edits to those require `kubectl rollout restart
-deployment/grafana -n observability` after Flux has applied them. File-provisioned
-rules/contact points are managed in Git.
+Dashboard changes are owned by Grafana Git Sync and do not roll the Grafana workload. The alert-rule/contact-point ConfigMaps use static `subPath` mounts: edits to those require `kubectl rollout restart deployment/grafana -n observability` after Flux has applied them. File-provisioned rules and contact points remain managed here. Keep dashboard UID and panel references stable.
 
 When deploying the hostname-label correction, the generated Prometheus ConfigMap
-hash changes and triggers a Prometheus rollout. The generated dashboard ConfigMap
-also triggers a Grafana rollout to pick up the legends:
+hash changes and triggers a Prometheus rollout. Dashboard legend changes sync independently through Grafana Git Sync:
 
 ```bash
 kubectl rollout status deployment/prometheus -n observability
