@@ -52,8 +52,10 @@ spec:
                 secretKeyRef:
                   name: grafana-alerting-secrets
                   key: GRAFANA_PUBLIC_URL
-            - name: GF_INSTALL_PLUGINS
-              value: ""
+            # Signed Grafana catalog plugin; pin the version. Asynchronous
+            # installation avoids delaying readiness if the catalog is unavailable.
+            - name: GF_PLUGINS_PREINSTALL
+              value: "volkovlabs-echarts-panel@7.3.0"
             # OIDC via Authentik
             - name: GF_AUTH_GENERIC_OAUTH_ENABLED
               value: "true"

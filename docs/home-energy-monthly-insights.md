@@ -15,9 +15,11 @@ default rather than carrying a previous dashboard's time range.
 - Four monthly bar charts show gas, electricity (including total household
   use), PV self-consumption/export, and estimated costs. Solar bars are stacked;
   the electricity and cost totals are distinct grouped bars. The solar
-  tooltip also reports total measured PV generation; the total is not
-  plotted as a third stacked series. The native Grafana bar chart does
-  not support a separate total label above each stacked bar.
+  panel uses Grafana Business Charts (Apache ECharts) to place direct-use
+  and export labels inside their segments and the measured production total
+  above the stack. The independent total marker is not a third stacked bar.
+  Missing, negative or inconsistent values are omitted rather than replaced
+  with zero. The tooltip retains the more precise component values.
 - One graph compares the selected Shelly room temperature, Daikin outdoor
   temperature and Open-Meteo outdoor temperature. The 30-minute lookback
   accommodates the weather exporter's 15-minute scrape interval. A subtle
@@ -96,7 +98,17 @@ an experimentally validated prediction.
 ## Deployment and verification
 
 The existing Grafana UID, Home projection and Flux substitution exemption
-are unchanged. Run the existing Grafana dashboard and provisioning tests.
+are unchanged. The solar panel adds one signed catalog dependency:
+`volkovlabs-echarts-panel@7.3.0`, pinned via `GF_PLUGINS_PREINSTALL`.
+Grafana downloads it asynchronously at startup using the existing HTTPS
+egress. No new egress permission or unsigned-plugin exception is required.
+The deployment uses a Recreate strategy, so applying the change restarts
+Grafana. Verify the signed plugin is present in Administration > Plugins;
+the solar panel is unavailable until installation succeeds. The existing
+offline provisioning test checks dashboard loading, not plugin execution.
+Run the existing dashboard/provisioning tests and
+`node scripts/test-grafana-solar-chart.cjs` for synthetic chart logic.
+Review the pinned catalog version and plugin trust before merging.
 After reconciliation:
 1. Open from Home and confirm the six calendar months and compact controls.
 2. Check summary totals and bars for both the default range and a completed month. Select a range starting before telemetry collection to confirm the cards show the observed interval, and an entirely empty range to confirm no fake zero.
@@ -104,8 +116,12 @@ After reconciliation:
    a 24-hour view with the hourly gas chart; on longer ranges gas values are
    normalized over wider sample intervals. Confirm the temperature bands
    remain visible when room measurements are missing.
-4. Hover a solar bar and check total production equals direct use plus export
-   over the same observed interval. Missing PV/export must not invent a split.
+4. Check the solar labels on desktop and mobile: component values inside the
+   stack, bold production total above it. Hover/tap to compare the values
+   with the monthly table. The chart hides overlapping labels in narrow
+   views, and tiny segments may require the tooltip. Missing PV/export must
+   not invent a split. If the plugin cannot load, revert this change to
+   restore the native solar bar chart; all other panels are unchanged.
 5. Verify the illustrative tariffs, fixed-cost mode and cost-table subtotals.
 6. Check on a narrow phone screen; wide detail tables scroll horizontally.
 
