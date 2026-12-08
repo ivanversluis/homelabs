@@ -21,6 +21,10 @@ data:
     [auth.anonymous]
     enabled = false
 
+    [feature_toggles]
+    # Keep Git Sync folder navigation independent of inline README loading.
+    provisioning.readmes = false
+
     [analytics]
     reporting_enabled = false
     check_for_updates = false

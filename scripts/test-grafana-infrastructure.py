@@ -4,6 +4,7 @@
 Requires PyYAML, kubectl and promtool; no live cluster credentials needed.
 Dashboard definitions and their query/panel tests run in the Git Sync repository.
 """
+import configparser
 import subprocess
 from pathlib import Path
 import yaml
@@ -26,6 +27,11 @@ rendered = subprocess.check_output(['kubectl', 'kustomize', str(BASE)], text=Tru
 objects = [o for o in yaml.safe_load_all(rendered) if o]
 cms = {o['metadata']['name']: o for o in objects if o['kind'] == 'ConfigMap'}
 assert not any(n.startswith('grafana-dashboard-') or n == 'grafana-dashboards-provider' for n in cms)
+
+# Keep inline Git Sync README rendering disabled in the rendered ConfigMap.
+ini = configparser.ConfigParser(interpolation=None)
+ini.read_string(cms['grafana-config']['data']['grafana.ini'])
+assert ini.getboolean('feature_toggles', 'provisioning.readmes') is False
 deployment = next(o for o in objects if o['kind'] == 'Deployment' and o['metadata']['name'] == 'grafana')
 spec = deployment['spec']['template']['spec']
 container = next(c for c in spec['containers'] if c['name'] == 'grafana')
