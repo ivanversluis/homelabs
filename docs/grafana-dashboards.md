@@ -10,6 +10,25 @@ Dashboard definitions are managed exclusively in a dedicated Grafana Git Sync re
 - Git Sync does not manage Grafana alert rules, data sources or library panels. Keep those resources under their existing ownership.
 - Git Sync connections and credentials are configured separately, not stored in this repository. A fresh Grafana database requires the connection and permissions to be restored or configured.
 
+## Git Sync folder performance
+
+Inline README rendering is disabled in `platform/observability/grafana/configmap.yaml`
+using `[feature_toggles]` / `provisioning.readmes = false`. Markdown files remain
+in Git; dashboard synchronization and editing are unchanged.
+
+The Grafana configuration is mounted via `subPath`, so a ConfigMap change
+requires a Grafana restart after Flux reconciliation:
+
+```bash
+flux reconcile kustomization observability -n flux-system --with-source
+kubectl rollout restart deployment/grafana -n observability
+kubectl rollout status deployment/grafana -n observability
+```
+
+Refresh the browser and verify that the synced folder no longer displays its
+README and that dashboard pulls and saves still work. To revert, remove the
+override (or set it to `true`), reconcile and restart.
+
 ## Migration and validation
 
 Before removing a classic provider, prepare and validate the full dashboard catalogue in its new repository. Back up the Grafana database/PVC, dashboard exports, alert rules, folder permissions and library panels. Coordinate the cutover during a maintenance window: reconcile the infrastructure removal, verify legacy dashboard UIDs are released, then enable the prepared Git Sync dashboard definitions and perform a full pull. Never delete folders holding alert rules or library panels. If a legacy dashboard remains and conflicts with a Git Sync UID, review the export and ownership before deleting that individual resource.
