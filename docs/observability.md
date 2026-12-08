@@ -112,6 +112,20 @@ The ingress exception is owned by the Longhorn Kustomization and restricts the
 Longhorn management port to the standalone observability/Prometheus pod. See
 [Longhorn scheduling alerts](longhorn-scheduling-alerting.md).
 
+### Grafana self-monitoring
+
+The standalone Prometheus scrapes Grafana's existing internal metrics endpoint
+at `grafana:3000/metrics` every 30 seconds. Grafana enables this endpoint by
+default. No new ingress, public hostname, credentials, or network policy is
+required. Verify the target with `up{job="grafana"}` in Grafana Explore.
+Historical Grafana metrics are available only after successful collection;
+database-backed total statistics refresh on Grafana's configured collector
+interval.
+
+Changes to the hashed Prometheus configuration trigger a rollout through Flux.
+Verify the Prometheus rollout and target health before relying on the
+self-monitoring dashboard.
+
 ### Grafana sizing and Cloudflare 502s
 
 Grafana 13 idles at roughly 400 MiB working set. The deployment requests `512Mi`,

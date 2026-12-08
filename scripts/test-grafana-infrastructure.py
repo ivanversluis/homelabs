@@ -67,6 +67,14 @@ assert any(d['uid'] == 'loki' for d in datasources)
 prometheus = read(BASE / 'prometheus/prometheus.yml')
 jobs = {j['job_name']: j for j in prometheus['scrape_configs']}
 assert jobs['daikin-prometheus-exporter']['scrape_interval'] == '30s'
+grafana_job = jobs['grafana']
+assert grafana_job['metrics_path'] == '/metrics'
+assert grafana_job['static_configs'] == [{'targets': ['grafana:3000']}]
+assert grafana_job['scrape_interval'] == '30s'
+assert grafana_job['scrape_timeout'] == '10s'
+grafana_service = next(o for o in objects if o['kind'] == 'Service' and o['metadata']['name'] == 'grafana')
+assert grafana_service['spec']['type'] == 'ClusterIP'
+assert any(p['port'] == 3000 for p in grafana_service['spec']['ports'])
 cadvisor = jobs['kubernetes-cadvisor']
 assert cadvisor['scheme'] == 'https' and cadvisor['tls_config']['ca_file']
 assert not cadvisor['tls_config'].get('insecure_skip_verify', False)
