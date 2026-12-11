@@ -156,8 +156,10 @@ Vault's note that the Kubernetes role has no audience configured is informationa
 | `domain` | `domain` | yes |
 | `authentik_url`, `authentik_token` | same | yes |
 | `cloudflare_api_token`, `cloudflare_account_id`, `cloudflare_tunnel_id`, `cloudflare_team_name`, `cloudflare_zone_id` | same | yes |
-| `vault_prometheus_metrics_token` | same | yes (current value of `infra/vault` key `prometheus-metrics-token`) |
 | `gatus_discord_webhook_url`, `gatus_portainer_monitor_token`, `gatus_gitlab_monitor_token` | same | current values of `infra/gatus`, empty string = disabled |
+
+The legacy Prometheus Vault token is no longer a Terraform input; see the
+[ESO token rotation and cleanup runbook](../../platform/observability/prometheus/vault-auth.md#legacy-token-cleanup).
 
 Non-secret settings live in ConfigMap `semaphoreui-terraform-config`: `TF_VAR_vault_address`,
 `TF_VAR_vault_kubernetes_role`, `TF_IN_AUTOMATION`, `SEMAPHORE_APPS`.

@@ -5,9 +5,8 @@
 #   ./seed-vault-from-tfvars.sh [--dry-run] [--force] [path/to/terraform.tfvars]
 #
 # - Reads simple `key = "value"` lines from the tfvars file.
-# - gatus_* values and vault_prometheus_metrics_token that are missing from the
-#   tfvars are carried over from their current Vault secrets (infra/gatus,
-#   infra/vault) so Terraform does not overwrite them with empty strings.
+# - gatus_* values missing from tfvars are carried over from infra/gatus
+#   so Terraform does not overwrite them with empty strings.
 # - Refuses to overwrite an existing secret/infra/terraform unless --force.
 # - The Vault token is read silently and sent to the Vault pod over stdin.
 # Only key names and set/empty status are printed, never values.
@@ -51,7 +50,6 @@ vault_run() {
 }
 
 vault_run kv get -format=json -mount=secret infra/gatus < /dev/null > "$WORK/gatus.json" 2> /dev/null || echo '{}' > "$WORK/gatus.json"
-vault_run kv get -format=json -mount=secret infra/vault < /dev/null > "$WORK/vault.json" 2> /dev/null || echo '{}' > "$WORK/vault.json"
 if vault_run kv get -format=json -mount=secret infra/terraform < /dev/null > /dev/null 2>&1; then
   EXISTS=true
 else
@@ -65,7 +63,7 @@ tfvars, work, exists, force = sys.argv[1], sys.argv[2], sys.argv[3] == "true", s
 KEYS = [
     "domain", "authentik_url", "authentik_token",
     "cloudflare_api_token", "cloudflare_account_id", "cloudflare_tunnel_id",
-    "cloudflare_team_name", "cloudflare_zone_id", "vault_prometheus_metrics_token",
+    "cloudflare_team_name", "cloudflare_zone_id",
     "gatus_discord_webhook_url", "gatus_portainer_monitor_token", "gatus_gitlab_monitor_token",
 ]
 
@@ -83,9 +81,8 @@ def current(path):
         return {}
 
 
-gatus, vault = current("gatus"), current("vault")
+gatus = current("gatus")
 fallbacks = {
-    "vault_prometheus_metrics_token": vault.get("prometheus-metrics-token"),
     "gatus_discord_webhook_url": gatus.get("DISCORD_WEBHOOK_URL"),
     "gatus_portainer_monitor_token": gatus.get("PORTAINER_MONITOR_TOKEN"),
     "gatus_gitlab_monitor_token": gatus.get("GITLAB_MONITOR_TOKEN"),

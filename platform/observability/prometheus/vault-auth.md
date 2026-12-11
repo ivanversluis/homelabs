@@ -47,10 +47,8 @@ The Kubernetes role grants token generation, not metrics or general Vault
 administration. The token-creation role permits only the metrics policy and
 caps the lifetime. The orphan token is not revoked when the generator's
 login token expires or is revoked. Do not assign extra Vault identity
-policies to the generator ServiceAccount. The previously tested direct
-Kubernetes auth role `auth/kubernetes/role/prometheus-metrics` can be removed
-after ESO verification; do not delete the `prometheus-metrics` policy or the
-separately named token role under `auth/token/roles/`.
+policies to the generator ServiceAccount. The previously tested direct Kubernetes auth role can be removed after ESO
+verification (see cleanup below).
 
 ## Reconciliation and verification
 
@@ -89,16 +87,76 @@ the bearer-token file on each request. No restart is normally required.
 Alert on unsuccessful refresh and scrape failures. A prolonged ESO/Vault
 outage can prevent rotation; the current token expires after at most one hour.
 
-## Cleanup and security
+## Legacy token cleanup
 
-Once rotation is verified, remove the obsolete static token input/property
-from Terraform in a separate reviewed change. Do not delete the shared KV
-record. The old credential is not used by the new ExternalSecret. Reverting
-to the old source does not restore an invalid static token. The generated
-credential is stored in a Kubernetes Secret (etcd); enforce Secret RBAC and
-encryption at rest. Existing internal Vault HTTP is unchanged; TLS remains
-a separate hardening task. Generated tokens are not revoked by ESO cleanup
-in this version, so use the bounded TTL and dedicated policy.
+The static token has been retired from Terraform, the seed script and the
+Semaphore ExternalSecret and forwarded environment. The Prometheus
+`vault-prometheus-token` ExternalSecret and its target Secret are still
+required by the generator; do not delete either.
+
+1. Confirm Prometheus scrapes succeed beyond the generated token's one-hour
+   TTL and that ESO refreshes successfully. Merge the cleanup and let Flux
+   reconcile Semaphore. Ensure no Terraform task is running before restarting it.
+2. Verify the live Semaphore ExternalSecret no longer refers to the old key:
+
+   ```bash
+   kubectl -n semaphoreui get externalsecret semaphoreui-terraform-env -o json | \
+     jq -e 'all(.spec.data[]?; .secretKey != "TF_VAR_vault_prometheus_metrics_token")'
+   ```
+
+3. In an authenticated Vault admin session, remove only the obsolete fields
+   with JSON merge patch. Terraform intentionally ignores updates to existing
+   KV data, so a Terraform apply alone does not remove these fields. Preserve
+   all other keys, including Vault OIDC credentials and Terraform inputs.
+   If CAS is required, include the current version in `options.cas` for each patch.
+
+   ```bash
+   vault patch secret/data/infra/vault - <<'JSON'
+   {"data":{"prometheus-metrics-token":null}}
+   JSON
+
+   vault patch secret/data/infra/terraform - <<'JSON'
+   {"data":{"vault_prometheus_metrics_token":null}}
+   JSON
+   ```
+
+   The old token was already invalid. Do not revoke generated tokens or destroy
+   the shared KV records/versions to remove one property. Older KV versions,
+   Terraform state history, backups and local tfvars may retain the invalid
+   credential; remove the obsolete local tfvars/environment entries and handle
+   retained history according to the existing retention policy.
+
+4. Semaphore's ExternalSecret uses `creationPolicy: Merge`, so explicitly
+   remove its stale Secret key if present. Then refresh and restart using the
+   existing gated helper (run from the repository root):
+
+   ```bash
+   kubectl -n semaphoreui patch secret semaphoreui-terraform-env \
+     --type=merge -p '{"data":{"TF_VAR_vault_prometheus_metrics_token":null}}'
+   ./automation/infra-as-code/terraform/bootstrap/refresh-semaphore-env.sh
+   ```
+
+   Verify the retired key remains absent and Semaphore Terraform plans still work.
+   Do not use a whole-record Vault write or a whole-Secret replacement.
+
+5. Remove the unused direct Kubernetes login role created for the initial
+   authentication test:
+
+   ```bash
+   vault delete auth/kubernetes/role/prometheus-metrics
+   ```
+
+   Keep `auth/kubernetes/role/prometheus-metrics-generator`,
+   `auth/token/roles/prometheus-metrics`, and both metrics policies. Deleting
+   the direct role prevents new direct logins; previously issued tokens expire
+   according to their TTL. Recheck `up{job="vault"}` after cleanup.
+
+## Security
+
+The generated credential is stored in a Kubernetes Secret (etcd); enforce
+Secret RBAC and encryption at rest. Existing internal Vault HTTP is unchanged;
+TLS remains a separate hardening task. Generated tokens are not revoked by ESO
+cleanup in this version, so use the bounded TTL and dedicated policy.
 
 References: [VaultDynamicSecret](https://external-secrets.io/latest/api/generator/vault/),
 [Vault token roles](https://developer.hashicorp.com/vault/api-docs/auth/token).
