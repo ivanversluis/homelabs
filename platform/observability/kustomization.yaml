@@ -62,3 +62,10 @@ configMapGenerator:
       labels:
         app.kubernetes.io/name: prometheus
         app.kubernetes.io/component: alerts
+  - name: prometheus-vault-agent-config
+    files:
+      - agent.hcl=prometheus/vault-agent.hcl
+    options:
+      labels:
+        app.kubernetes.io/name: prometheus
+        app.kubernetes.io/component: metrics

@@ -51,7 +51,7 @@ spec:
               mountPath: /etc/prometheus/alerts
               readOnly: true
             - name: vault-token
-              mountPath: /etc/prometheus/secrets/vault-prometheus-token
+              mountPath: /run/vault-token
               readOnly: true
             - name: data
               mountPath: /prometheus
@@ -76,6 +76,37 @@ spec:
             initialDelaySeconds: 5
             periodSeconds: 5
             timeoutSeconds: 5
+        # Only Vault scraping depends on Agent authentication, not startup.
+        - name: vault-agent
+          image: hashicorp/vault:2.0.4
+          command: ["vault"]
+          args: ["agent", "-config=/etc/vault-agent/agent.hcl"]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+          volumeMounts:
+            - name: vault-agent-config
+              mountPath: /etc/vault-agent
+              readOnly: true
+            - name: vault-jwt
+              mountPath: /run/vault-jwt
+              readOnly: true
+            - name: vault-token
+              mountPath: /run/vault-token
       volumes:
         - name: config
           configMap:
@@ -83,9 +114,21 @@ spec:
         - name: alerts
           configMap:
             name: prometheus-alerts
+        - name: vault-agent-config
+          configMap:
+            name: prometheus-vault-agent-config
+        - name: vault-jwt
+          projected:
+            defaultMode: 0440
+            sources:
+              - serviceAccountToken:
+                  audience: vault
+                  expirationSeconds: 3600
+                  path: token
         - name: vault-token
-          secret:
-            secretName: vault-prometheus-token
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
         - name: data
           persistentVolumeClaim:
             claimName: prometheus-data

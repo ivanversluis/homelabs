@@ -33,3 +33,4 @@ Kubernetes Deployments/StatefulSets (Kustomize via Flux)
 - Dashboards: Golden Signals, Vault, Kubernetes Nodes, Platform, USE/RED methods
 - Alerting: Discord webhook, time-sync rules
 - Dependencies: ExternalSecret (Vault) for admin password and Discord webhook
+- [Prometheus Vault workload authentication](prometheus/vault-auth.md)

@@ -203,7 +203,9 @@ scrape_configs:
     metrics_path: '/v1/sys/metrics'
     params:
       format: ['prometheus']
-    bearer_token_file: /etc/prometheus/secrets/vault-prometheus-token/token
+    authorization:
+      type: Bearer
+      credentials_file: /run/vault-token/token
     static_configs:
       - targets: ['vault.vault.svc.cluster.local:8200']
         labels:

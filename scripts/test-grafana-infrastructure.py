@@ -67,6 +67,43 @@ assert any(d['uid'] == 'loki' for d in datasources)
 prometheus = read(BASE / 'prometheus/prometheus.yml')
 jobs = {j['job_name']: j for j in prometheus['scrape_configs']}
 assert jobs['daikin-prometheus-exporter']['scrape_interval'] == '30s'
+
+# The Vault-specific projected JWT is mounted only in Agent. Prometheus reads
+# the renewable token through a read-only RAM volume; it must start without Vault.
+prom_dep = next(o for o in objects if o['kind'] == 'Deployment' and o['metadata']['name'] == 'prometheus')
+prom_spec = prom_dep['spec']['template']['spec']
+assert prom_spec['serviceAccountName'] == 'prometheus'
+containers = {c['name']: c for c in prom_spec['containers']}
+assert not prom_spec.get('initContainers'), 'Vault must not block Prometheus startup'
+agent = containers['vault-agent']
+assert agent['image'].startswith('hashicorp/vault:') and not agent['image'].endswith(':latest')
+prom_volumes = {v['name']: v for v in prom_spec['volumes']}
+assert prom_volumes['vault-token']['emptyDir'] == {'medium': 'Memory', 'sizeLimit': '1Mi'}
+assert prom_volumes['data']['persistentVolumeClaim']['claimName'] == 'prometheus-data'
+assert prom_volumes['vault-jwt']['projected']['sources'] == [
+    {'serviceAccountToken': {'audience': 'vault', 'expirationSeconds': 3600, 'path': 'token'}}]
+assert prom_volumes['vault-jwt']['projected']['defaultMode'] == 0o440
+agent_mounts = {m['name']: m for m in agent['volumeMounts']}
+prom_mounts = {m['name']: m for m in containers['prometheus']['volumeMounts']}
+assert agent_mounts['vault-jwt']['readOnly'] and 'vault-jwt' not in prom_mounts
+assert prom_mounts['vault-token']['readOnly'] and not agent_mounts['vault-token'].get('readOnly', False)
+assert prom_mounts['vault-token']['mountPath'] == agent_mounts['vault-token']['mountPath'] == '/run/vault-token'
+assert agent['securityContext']['runAsUser'] == prom_spec['securityContext']['runAsUser']
+assert agent['securityContext']['readOnlyRootFilesystem']
+assert agent['securityContext']['allowPrivilegeEscalation'] is False
+assert agent['securityContext']['capabilities']['drop'] == ['ALL']
+assert jobs['vault']['authorization'] == {'type': 'Bearer', 'credentials_file': '/run/vault-token/token'}
+assert 'bearer_token_file' not in jobs['vault']
+assert jobs['vault']['metrics_path'] == '/v1/sys/metrics'
+assert jobs['vault']['params'] == {'format': ['prometheus']}
+agent_hcl = cms[prom_volumes['vault-agent-config']['configMap']['name']]['data']['agent.hcl']
+assert 'exit_after_auth = false' in agent_hcl
+assert 'mount_path = "auth/kubernetes"' in agent_hcl
+assert 'role       = "prometheus-metrics"' in agent_hcl
+assert 'token_path = "/run/vault-jwt/token"' in agent_hcl
+assert 'path = "/run/vault-token/token"' in agent_hcl
+assert 'mode = "0600"' in agent_hcl
+
 grafana_job = jobs['grafana']
 assert grafana_job['metrics_path'] == '/metrics'
 assert grafana_job['static_configs'] == [{'targets': ['grafana:3000']}]
