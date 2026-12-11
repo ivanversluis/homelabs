@@ -30,6 +30,7 @@ resources:
   - grafana/deployment.yaml
   - grafana/service.yaml
   # Vault integration
+  - vault/prometheus-token-generator.yaml
   - vault/external-secret.yaml
   - vault/grafana-admin-external-secret.yaml
   - vault/grafana-alerting-externalsecret.yaml
@@ -62,10 +63,3 @@ configMapGenerator:
       labels:
         app.kubernetes.io/name: prometheus
         app.kubernetes.io/component: alerts
-  - name: prometheus-vault-agent-config
-    files:
-      - agent.hcl=prometheus/vault-agent.hcl
-    options:
-      labels:
-        app.kubernetes.io/name: prometheus
-        app.kubernetes.io/component: metrics

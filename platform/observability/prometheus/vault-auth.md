@@ -1,16 +1,17 @@
-# Prometheus: Vault workload authentication
+# Prometheus: Vault tokens via External Secrets Operator
 
-Prometheus uses its existing Kubernetes ServiceAccount (`observability/prometheus`)
-to authenticate to Vault instead of a manually managed bearer token. Vault Agent
-exchanges a projected JWT (audience `vault`) for a renewable Vault service token.
-The Agent writes it to a memory-backed volume; Prometheus reads it on each scrape.
-No new Kubernetes RBAC grants or NetworkPolicy rules are required.
+Prometheus uses its existing ServiceAccount and mounted Kubernetes Secret. ESO
+requests a short-lived JWT for a separate ServiceAccount, authenticates to
+Vault and creates a metrics-only token through a restricted token role.
+ESO replaces the token every 15 minutes; the token expires after one hour.
+Only the generated token is stored in the existing Secret. No sidecar,
+long-lived ServiceAccount token Secret, new network policy or workload RBAC
+grant is required.
 
-## Vault permissions (administrator prerequisite)
+## Vault administrator setup
 
-The following configuration reproduces the validated ServiceAccount login and
-metrics access. Run from an authenticated Vault administrator session; do not
-reconfigure the shared Kubernetes auth mount.
+From an authenticated Vault admin session, configure the following. The
+shared Kubernetes auth mount is already configured and must not be changed.
 
 ```bash
 vault policy write prometheus-metrics - <<'EOF'
@@ -19,52 +20,85 @@ path "sys/metrics" {
 }
 EOF
 
-vault write auth/kubernetes/role/prometheus-metrics \
-  bound_service_account_names=prometheus \
+vault write auth/token/roles/prometheus-metrics \
+  allowed_policies=prometheus-metrics \
+  orphan=true \
+  renewable=false \
+  token_type=service \
+  token_no_default_policy=true \
+  token_explicit_max_ttl=1h
+
+vault policy write prometheus-metrics-generator - <<'EOF'
+path "auth/token/create/prometheus-metrics" {
+  capabilities = ["update"]
+}
+EOF
+
+vault write auth/kubernetes/role/prometheus-metrics-generator \
+  bound_service_account_names=prometheus-vault-generator \
   bound_service_account_namespaces=observability \
   audience=vault \
-  token_policies=prometheus-metrics \
-  token_ttl=1h \
-  token_max_ttl=24h
+  token_policies=prometheus-metrics-generator \
+  token_ttl=10m \
+  token_max_ttl=10m
 ```
 
-The role is restricted to that namespace and ServiceAccount. The custom policy
-grants only the metrics path; retain the normal default policy for token
-self-renewal. Kubernetes rotates the projected JWT. The Agent renews its Vault
-token and reauthenticates when renewal is no longer possible.
+The Kubernetes role grants token generation, not metrics or general Vault
+administration. The token-creation role permits only the metrics policy and
+caps the lifetime. The orphan token is not revoked when the generator's
+login token expires or is revoked. Do not assign extra Vault identity
+policies to the generator ServiceAccount. The previously tested direct
+Kubernetes auth role `auth/kubernetes/role/prometheus-metrics` can be removed
+after ESO verification; do not delete the `prometheus-metrics` policy or the
+separately named token role under `auth/token/roles/`.
 
-## Rollout and verification
+## Reconciliation and verification
 
-After Flux reconciles, the existing Recreate Deployment rolls once; expect a
-short scrape gap. The Agent retries authentication without blocking Prometheus
-startup. Run the following checks without displaying any token:
+ESO v2.13.0's VaultDynamicSecret generator supports `resultType: Auth`.
+It requests a JWT through Kubernetes TokenRequest. The chart enables
+`serviceaccounts/token` creation by default. The existing ESO controller
+and Vault network policies already support this flow.
+The ExternalSecret admission validator checks the generator reference
+structure, not whether the referenced object already exists; reconciliation
+can retry until the ServiceAccount and generator are available.
+
+After the Vault setup, merge and reconcile the existing observability
+Kustomization. The ExternalSecret and its target name remain unchanged,
+so there is no ownership transfer or Prometheus Deployment rollout.
 
 ```bash
-kubectl -n observability rollout status deployment/prometheus
-kubectl -n observability logs deployment/prometheus -c vault-agent --tail=50
-kubectl -n observability exec deployment/prometheus -c prometheus -- \
-  sh -c 'test -s /run/vault-token/token'
+kubectl -n observability wait --for=condition=Ready \
+  externalsecret/vault-prometheus-token --timeout=120s
+kubectl -n observability get externalsecret vault-prometheus-token \
+  -o jsonpath='{.status.refreshTime}{"\n"}'
 kubectl -n observability port-forward svc/prometheus 9090:9090
 ```
 
-In a separate terminal:
+In a second terminal:
 
 ```bash
 curl -fsS http://localhost:9090/api/v1/targets | \
   jq '.data.activeTargets[] | select(.labels.job == "vault") | {health,lastError}'
 ```
 
-Expected: `health` is `up`, `lastError` is empty, and `up{job="vault"}` is 1.
-Confirm other scrape jobs remain healthy and repeat after token renewal and
-reauthentication beyond the 24-hour maximum TTL.
+Expect `up` and an empty error. Check that ESO refreshTime advances and the
+Secret resourceVersion changes after 15 minutes without displaying its
+contents; confirm `up{job="vault"}` remains 1 beyond one hour. Kubernetes
+updates mounted Secret directories asynchronously, and Prometheus reads
+the bearer-token file on each request. No restart is normally required.
+Alert on unsuccessful refresh and scrape failures. A prolonged ESO/Vault
+outage can prevent rotation; the current token expires after at most one hour.
 
-## Follow-up
+## Cleanup and security
 
-Keep the legacy ExternalSecret and Terraform secret property until live
-verification succeeds. They are no longer mounted by Prometheus. Remove them
-in a separate reviewed cleanup; never delete the shared Vault KV record.
-Reverting manifests alone does not restore an invalid legacy token.
-Internal Vault HTTP remains unchanged; TLS is a separate hardening task.
+Once rotation is verified, remove the obsolete static token input/property
+from Terraform in a separate reviewed change. Do not delete the shared KV
+record. The old credential is not used by the new ExternalSecret. Reverting
+to the old source does not restore an invalid static token. The generated
+credential is stored in a Kubernetes Secret (etcd); enforce Secret RBAC and
+encryption at rest. Existing internal Vault HTTP is unchanged; TLS remains
+a separate hardening task. Generated tokens are not revoked by ESO cleanup
+in this version, so use the bounded TTL and dedicated policy.
 
-References: [Kubernetes auto-auth](https://developer.hashicorp.com/vault/docs/agent-and-proxy/autoauth/methods/kubernetes),
-[file sink](https://developer.hashicorp.com/vault/docs/agent-and-proxy/autoauth/sinks/file).
+References: [VaultDynamicSecret](https://external-secrets.io/latest/api/generator/vault/),
+[Vault token roles](https://developer.hashicorp.com/vault/api-docs/auth/token).
