@@ -71,12 +71,6 @@ variable "cloudflare_team_name" {
   sensitive   = true
 }
 
-variable "vault_prometheus_metrics_token" {
-  description = "Existing Vault prometheus metrics token stored in infra/vault secret (sensitive, from tfvars)"
-  type        = string
-  sensitive   = true
-}
-
 variable "cloudflare_zone_id" {
   description = "Cloudflare DNS zone ID for the domain (used by the gatus module to create the CNAME record)"
   type        = string

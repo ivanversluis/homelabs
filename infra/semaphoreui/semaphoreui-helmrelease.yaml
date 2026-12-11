@@ -56,7 +56,6 @@ spec:
         - TF_VAR_cloudflare_tunnel_id
         - TF_VAR_cloudflare_team_name
         - TF_VAR_cloudflare_zone_id
-        - TF_VAR_vault_prometheus_metrics_token
         - TF_VAR_gatus_discord_webhook_url
         - TF_VAR_gatus_portainer_monitor_token
         - TF_VAR_gatus_gitlab_monitor_token
