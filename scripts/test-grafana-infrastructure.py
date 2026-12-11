@@ -67,6 +67,60 @@ assert any(d['uid'] == 'loki' for d in datasources)
 prometheus = read(BASE / 'prometheus/prometheus.yml')
 jobs = {j['job_name']: j for j in prometheus['scrape_configs']}
 assert jobs['daikin-prometheus-exporter']['scrape_interval'] == '30s'
+
+# ESO is the sole credential delivery mechanism. Preserve the existing
+# Prometheus mount (a directory, never subPath) and scrape configuration so
+# Kubernetes Secret updates are consumed without a workload rollout.
+prom_dep = next(o for o in objects if o['kind'] == 'Deployment' and o['metadata']['name'] == 'prometheus')
+prom_spec = prom_dep['spec']['template']['spec']
+assert prom_spec['serviceAccountName'] == 'prometheus'
+assert [c['name'] for c in prom_spec['containers']] == ['prometheus']
+assert not prom_spec.get('initContainers')
+prom_volumes = {v['name']: v for v in prom_spec['volumes']}
+assert prom_volumes['vault-token']['secret']['secretName'] == 'vault-prometheus-token'
+assert prom_volumes['data']['persistentVolumeClaim']['claimName'] == 'prometheus-data'
+prom_mounts = {m['name']: m for m in prom_spec['containers'][0]['volumeMounts']}
+token_mount = prom_mounts['vault-token']
+assert token_mount['readOnly'] and 'subPath' not in token_mount and 'subPathExpr' not in token_mount
+assert jobs['vault']['bearer_token_file'] == token_mount['mountPath'] + '/token'
+assert jobs['vault']['metrics_path'] == '/v1/sys/metrics'
+assert jobs['vault']['params'] == {'format': ['prometheus']}
+generator_sa = next(o for o in objects if o['kind'] == 'ServiceAccount'
+                    and o['metadata']['name'] == 'prometheus-vault-generator')
+assert generator_sa['metadata']['namespace'] == 'observability'
+assert generator_sa['automountServiceAccountToken'] is False
+generator = next(o for o in objects if o['kind'] == 'VaultDynamicSecret'
+                 and o['metadata']['name'] == 'prometheus-metrics')
+assert generator['apiVersion'] == 'generators.external-secrets.io/v1alpha1'
+assert generator['metadata']['namespace'] == 'observability'
+gen = generator['spec']
+assert gen['path'] == '/auth/token/create/prometheus-metrics'
+assert gen['method'] == 'POST' and gen['resultType'] == 'Auth'
+assert gen['parameters'] == {'policies': ['prometheus-metrics'], 'ttl': '1h',
+                             'renewable': False, 'no_default_policy': True}
+assert gen['provider']['server'] == 'http://vault.vault.svc.cluster.local:8200'
+assert gen['provider']['auth'] == {'kubernetes': {
+    'mountPath': 'kubernetes', 'role': 'prometheus-metrics-generator',
+    'serviceAccountRef': {'name': 'prometheus-vault-generator', 'audiences': ['vault']}}}
+es = next(o for o in objects if o['kind'] == 'ExternalSecret'
+          and o['metadata']['name'] == 'vault-prometheus-token')['spec']
+assert es['refreshPolicy'] == 'Periodic' and es['refreshInterval'] == '15m'
+assert 'secretStoreRef' not in es and not es.get('data')
+assert es['target']['name'] == 'vault-prometheus-token'
+assert es['target']['creationPolicy'] == 'Owner'
+assert es['target']['deletionPolicy'] == 'Retain'
+assert es['target']['template'] == {'engineVersion': 'v2', 'mergePolicy': 'Replace',
+                                   'type': 'Opaque', 'data': {'token': '{{ .client_token }}'}}
+assert es['dataFrom'] == [{'sourceRef': {'generatorRef': {
+    'apiVersion': generator['apiVersion'], 'kind': generator['kind'],
+    'name': generator['metadata']['name']}}}]
+# No new workload permissions for the generator identity.
+for binding in objects:
+    if binding['kind'] in ('RoleBinding', 'ClusterRoleBinding'):
+        assert not any(s.get('name') == 'prometheus-vault-generator'
+                       and s.get('kind') == 'ServiceAccount'
+                       for s in binding.get('subjects', []))
+
 grafana_job = jobs['grafana']
 assert grafana_job['metrics_path'] == '/metrics'
 assert grafana_job['static_configs'] == [{'targets': ['grafana:3000']}]

@@ -30,6 +30,7 @@ resources:
   - grafana/deployment.yaml
   - grafana/service.yaml
   # Vault integration
+  - vault/prometheus-token-generator.yaml
   - vault/external-secret.yaml
   - vault/grafana-admin-external-secret.yaml
   - vault/grafana-alerting-externalsecret.yaml
