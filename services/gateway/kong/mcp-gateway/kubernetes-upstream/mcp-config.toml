@@ -1,0 +1,4 @@
+# Stdio is intentional: MCPO owns HTTP and launches this process over pipes.
+toolsets = ["core", "helm"]
+read_only = true
+log_file = "stderr"
