@@ -1,19 +1,15 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-
   "extends": [
     "config:recommended",
     ":semanticCommits"
   ],
-
   "mode": "full",
   "prCreation": "immediate",
   "recreateWhen": "always",
   "automerge": false,
   "automergeType": "pr",
-
   "dependencyDashboard": false,
-
   "timezone": "Europe/Amsterdam",
   "labels": [
     "renovate",
@@ -22,7 +18,6 @@
   "branchConcurrentLimit": 0,
   "prConcurrentLimit": 10,
   "prHourlyLimit": 10,
-
   "flux": {
     "managerFilePatterns": [
       "/(^|/)platform/.+\\.ya?ml$/",
@@ -32,7 +27,6 @@
       "/(^|/)compute/.+\\.ya?ml$/"
     ]
   },
-
   "kubernetes": {
     "managerFilePatterns": [
       "/(^|/)platform/.+\\.ya?ml$/",
@@ -42,7 +36,6 @@
       "/(^|/)compute/.+\\.ya?ml$/"
     ]
   },
-
   "docker-compose": {
     "managerFilePatterns": [
       "/(^|/)[^/]*docker-compose[^/]*\\.ya?ml$/",
@@ -50,11 +43,9 @@
       "/(^|/)docker-stack/[^/]+\\.ya?ml$/"
     ]
   },
-
   "github-actions": {
     "enabled": true
   },
-
   "enabledManagers": [
     "flux",
     "kubernetes",
@@ -62,7 +53,6 @@
     "github-actions",
     "custom.regex"
   ],
-
   "customManagers": [
     {
       "customType": "regex",
@@ -74,9 +64,21 @@
         "repository:\\s+(?<depName>\\S+)\\n\\s+tag:\\s+[\"']?(?<currentValue>[\\w][\\w.\\-]*)[\"']?"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the exact Kubernetes MCP npm dependency in MCPO",
+      "managerFilePatterns": [
+        "/^services\\/gateway\\/kong\\/mcp-gateway\\/kubernetes-upstream\\/mcp-deployment\\.yaml$/"
+      ],
+      "matchStrings": [
+        "\"kubernetes-mcp-server@(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "kubernetes-mcp-server",
+      "datasourceTemplate": "npm",
+      "versioningTemplate": "npm"
     }
   ],
-
   "packageRules": [
     {
       "description": "Group Flux CD system controller image updates",
