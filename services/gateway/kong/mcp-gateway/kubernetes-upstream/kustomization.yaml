@@ -8,3 +8,8 @@ resources:
   - kong-plugin-mcp-bearer-to-apikey.yaml
   - kong-plugin-mcp-oidc.yaml
   - mcp-ingress.yaml
+configMapGenerator:
+  - name: kubernetes-mcp-config
+    namespace: ai
+    files:
+      - config.toml=mcp-config.toml
