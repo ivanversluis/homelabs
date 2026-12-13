@@ -48,7 +48,8 @@ spec:
             # See note below if you need a separate initContainer to install it
             - "npx"
             - "-y"
-            - "kubernetes-mcp-server@latest"
+            # v0.0.68+ removed runtime CLI flags; migrate to TOML before upgrading.
+            - "kubernetes-mcp-server@0.0.67"
             - "--toolsets=core,helm"
             # read-only: safest default — set to false to allow apply/delete operations
             # If you turn off read-only, add explicit allow-list via --toolsets
