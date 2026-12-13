@@ -1,0 +1,38 @@
+name: MCPO Compatibility
+
+on:
+  pull_request:
+    paths:
+      - "services/gateway/kong/mcp-gateway/**"
+      - "renovate.json"
+      - "scripts/test-mcpo-compatibility.sh"
+      - ".github/workflows/mcpo-compatibility.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "services/gateway/kong/mcp-gateway/**"
+      - "renovate.json"
+      - "scripts/test-mcpo-compatibility.sh"
+      - ".github/workflows/mcpo-compatibility.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    name: MCPO runtime compatibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Validate script syntax
+        run: bash -n scripts/test-mcpo-compatibility.sh
+
+      - name: Test MCPO against disposable Kubernetes cluster
+        run: bash scripts/test-mcpo-compatibility.sh
