@@ -1,0 +1,165 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: homelable-backend
+  namespace: homelable
+  labels:
+    app: homelable-backend
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: homelable-backend
+  template:
+    metadata:
+      labels:
+        app: homelable-backend
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+        # Unprivileged ICMP echo sockets for the scanner's ping sweep.
+        sysctls:
+          - name: net.ipv4.ping_group_range
+            value: "10001 10001"
+      containers:
+        - name: backend
+          image: ghcr.io/pouzor/homelable-backend:3.8.0@sha256:f4f8b8061af27084c793803614e0009f3440fbbf7cc12033438868a86452d60a
+          imagePullPolicy: IfNotPresent
+          # Do not log OIDC callback query strings (code/state).
+          command: ["uvicorn"]
+          args: ["app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: AUTH_MODE
+              value: oidc
+            - name: OIDC_DISCOVERY_URL
+              value: "https://auth.${DOMAIN}/application/o/homelable/.well-known/openid-configuration"
+            - name: OIDC_REDIRECT_URI
+              value: "https://homelable.${DOMAIN}/api/v1/auth/oidc/callback"
+            - name: OIDC_SCOPES
+              value: "openid profile email"
+            - name: OIDC_COOKIE_SECURE
+              value: "true"
+            - name: OIDC_SESSION_EXPIRE_MINUTES
+              value: "60"
+            - name: CORS_ORIGINS
+              value: '["https://homelable.${DOMAIN}"]'
+            - name: SQLITE_PATH
+              value: /app/data/homelab.db
+            - name: UPLOAD_DIR
+              value: /app/data/uploads
+            - name: HOME
+              value: /tmp
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            # Limit the initial discovery to the two documented device LANs.
+            # NetworkPolicy independently restricts actual egress.
+            - name: SCANNER_RANGES
+              value: '["192.168.21.0/24","192.168.201.0/24"]'
+            - name: SCANNER_HTTP_RANGES
+              value: '[]'
+            - name: SCANNER_HTTP_PROBE_ENABLED
+              value: "false"
+            - name: SCANNER_HTTP_VERIFY_TLS
+              value: "true"
+            # Gatus and Prometheus remain the monitoring owners.
+            - name: STATUS_CHECKER_ENABLED
+              value: "false"
+            - name: SERVICE_CHECK_ENABLED
+              value: "false"
+            # No MCP, public sharing or outbound Git synchronization.
+            - name: MCP_SERVICE_KEY
+              value: ""
+            - name: LIVEVIEW_KEY
+              value: ""
+            - name: DOCS_VIEW_KEY
+              value: ""
+            - name: GIT_SYNC_REPO_URL
+              value: ""
+            - name: OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: homelable-secrets
+                  key: OIDC_CLIENT_ID
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: homelable-secrets
+                  key: OIDC_CLIENT_SECRET
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: homelable-secrets
+                  key: SECRET_KEY
+            - name: HOMEPAGE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: homelable-secrets
+                  key: HOMEPAGE_API_KEY
+          startupProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: homelable-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: homelable-backend
+  namespace: homelable
+spec:
+  type: ClusterIP
+  selector:
+    app: homelable-backend
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

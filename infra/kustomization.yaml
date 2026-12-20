@@ -9,6 +9,7 @@ resources:
   # because their HelmRelease values use ${DOMAIN} for OIDC issuer URLs.
   # home-exporters is managed by a dedicated Flux Kustomization because the
   # goodwe NetworkPolicy uses ${GOODWE_INVERTER_CIDR}.
+  # homelable is managed by a dedicated Flux Kustomization (OIDC substitution and PVC).
   # openclaw is managed exclusively by a dedicated Flux Kustomization with
   # force: false, so its PVC cannot be silently recreated.
   - nodes/

@@ -77,6 +77,9 @@ The first column is the hostname **prefix**, not a complete address. The table's
 | `mcp-gw` | `/healthz`, `/kubernetes`, `/nmap` | Static health and API-key/ACL-protected MCP routes | `services/gateway/kong/mcp-gateway/` |
 | `auth` | `/` | Split-horizon in-cluster Kong routing to Authentik; external tunnel goes directly to Authentik | `services/identity/kong-ingress/` |
 | `api-gw` | `/healthz`, `/mikrotik/*` | **Internal-only** Kong host; RouterOS REST access is key-authenticated | `services/gateway/kong/api-gateway/` |
+| `homelable` | `/` and `/api/v1/health` | **LAN/internal-only** Kong route; IP restriction and native Authentik OIDC | `infra/homelable/` |
+
+Homelable is internal-only: `homelable` resolves to Kong through CoreDNS; LAN clients need a local DNS override to the Kong LAN VIP. The route uses native Authentik OIDC and a LAN/Pod-CIDR IP restriction plugin. Gatus probes the unauthenticated health endpoint via split-horizon DNS, and Homepage consumes a separately credentialed, read-only stats API. No Cloudflare DNS, Tunnel or Access resource is declared for it. See [the Homelable runbook](../../infra/homelable/homelable.md).
 
 The three Gatus WireGuard peer checks target `api-gw` through the internal Kong path. They use `30-services`, are not part of the Cloudflare public route count, and must not be added to Terraform just to make a public-URL coverage check pass.
 

@@ -94,3 +94,26 @@ spec:
       ports:
         - protocol: TCP
           port: 3000
+---
+# Homepage's server-side read-only Homelable stats widget.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-homelable-stats
+  namespace: homepage
+spec:
+  podSelector:
+    matchLabels:
+      app: homepage
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: homelable
+          podSelector:
+            matchLabels:
+              app: homelable-backend
+      ports:
+        - protocol: TCP
+          port: 8000

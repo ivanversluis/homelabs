@@ -1,0 +1,24 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: homelable
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./infra/homelable
+  prune: true
+  force: false
+  wait: true
+  timeout: 10m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: kong
+    - name: identity-ingress
+    - name: longhorn
+    - name: coredns
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: flux-domain-vars

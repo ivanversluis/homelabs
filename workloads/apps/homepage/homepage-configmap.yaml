@@ -51,6 +51,22 @@ data:
             description: Container administration
             icon: portainer.png
 
+        - Homelable:
+            href: "https://homelable.${DOMAIN}"
+            description: LAN-only infrastructure topology and inventory
+            icon: mdi-lan
+            widget:
+              type: customapi
+              url: "http://homelable-backend.homelable.svc.cluster.local:8000/api/v1/stats/summary"
+              method: GET
+              headers:
+                X-API-Key: "{{HOMEPAGE_VAR_HOMELABLE_API_KEY}}"
+              mappings:
+                - field: nodes
+                  label: Mapped
+                - field: pending_devices
+                  label: Pending
+
     - Services:
         - Authentik:
             href: "https://auth.${DOMAIN}"

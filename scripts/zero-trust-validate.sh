@@ -547,6 +547,24 @@ test_ns() {
       flush_results
       ;;
 
+    homelable)
+      print_section "homelable — internal topology and scoped discovery"
+      test_dns "$ns"
+      test_cross_ns_deny "$ns"
+      test_apiserver "$ns" deny
+      test_internet "$ns" 443 tcp deny "app=homelable-backend"
+      test_internet "$ns" 443 tcp deny "app=homelable-frontend"
+      test_conn "$ns" "Frontend to backend TCP/8000" "allow" \
+        --labels "app=homelable-frontend" \
+        nc -z -w "$TIMEOUT_ALLOW" homelable-backend.homelable.svc.cluster.local 8000
+      test_conn "$ns" "Unlabelled pod to backend blocked" "deny" \
+        nc -z -w "$TIMEOUT_DENY" homelable-backend.homelable.svc.cluster.local 8000
+      test_conn "$ns" "Backend to Kong HTTPS (OIDC)" "allow" \
+        --labels "app=homelable-backend" \
+        nc -z -w "$TIMEOUT_ALLOW" kong-kong-proxy.kong.svc.cluster.local 443
+      flush_results
+      ;;
+
     local-path-storage)
       print_section "local-path-storage — local-path-provisioner, API server only"
       test_dns "$ns"
@@ -577,7 +595,7 @@ NAMESPACES=(linkding n8n termix forgejo identity headlamp cloudflared vault \
             flux-system openclaw semaphoreui portainer argocd \
             cert-manager kong \
             firewall-manager-dev firewall-manager-staging firewall-manager-prod \
-            ai local-path-storage vms vaultwarden)
+            ai local-path-storage vms vaultwarden homelable)
 
 for ns in "${NAMESPACES[@]}"; do
   test_ns "$ns"
