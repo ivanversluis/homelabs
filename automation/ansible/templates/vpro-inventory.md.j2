@@ -6,7 +6,7 @@
 {% set r = h.vpro_report | default({}) %}
 {% set d = r.inventory | default({}) %}
 {% set offline = (h.vpro_python | default({})).unreachable | default(false) or (h.vpro_inventory_result | default({})).unreachable | default(false) %}
-| {{ host }} | {{ h.ansible_host }} | {{ d.amt_ip | default('—', true) }} | {{ d.rpc | default('—', true) }} | {{ d.amt | default('—', true) }} | {{ d.mode | default('—', true) }} | {{ d.tls | default('—', true) }} | {{ (d.sol_ttys | default([])) | join(', ') or '—' }} | {{ (d.getty | default({})).active | default('—') }} | {{ 'SSH unavailable' if offline else d.health | default('no report') }} |
+| {{ host }} | {{ h.ansible_host }} | {{ d.amt_ip | default('—', true) }} | {{ d.rpc | default('—', true) }} | {{ d.amt | default('—', true) }} | {{ d.mode | default('—', true) }} | {{ d.tls | default('—', true) }} | {{ (d.sol_ttys | default([])) | join(', ') or '—' }} | {{ (d.getty | default({})).active | default('—') }} | {{ 'SSH unavailable' if offline else d.health | default('collection failed') }} |
 {% endfor %}
 
 {% for host in ansible_play_hosts_all | sort %}
@@ -14,6 +14,8 @@
 {% set r = h.vpro_report | default({}) %}
 {% set d = r.inventory | default({}) %}
 ## {{ host }}
+- Collector: {{ h.vpro_transport | default("no transport result") }}
+- Authenticated enrichment: {{ h.vpro_auth_status | default("not attempted") }}
 {% if d %}
 - Hardware: {{ d.hardware }}; CPU: {{ d.cpu }}; BIOS: {{ d.bios }} ({{ d.bios_date }})
 - Kernel: {{ d.kernel }}; architecture: {{ d.arch }}; MEI device: {{ d.mei }}
