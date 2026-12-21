@@ -23,6 +23,24 @@
           - ansible_limit == inventory_hostname
         fail_msg: Specify --limit k8s-worker01 (or one other explicit inventory hostname).
 
+    - name: Load non-secret AMT profiles
+      ansible.builtin.include_tasks: tasks/vpro-profiles.yml
+
+    - name: Require an explicitly configured target AMT address
+      ansible.builtin.assert:
+        that:
+          - vpro_profile.amt_ip is defined
+        fail_msg: No desired AMT IPv4 for this node; configure the Git or Semaphore fleet profile first.
+
+    - name: Show selected network profile and approvals
+      ansible.builtin.debug:
+        msg:
+          source: "{{ vpro_profiles.source }}"
+          node: "{{ inventory_hostname }}"
+          desired: "{{ vpro_profile }}"
+          apply: "{{ vpro_apply | bool }}"
+          network_apply: "{{ lookup('ansible.builtin.env', 'VPRO_NETWORK_APPLY') == 'yes' and vpro_apply | bool }}"
+
     - name: Discover existing Python
       ansible.builtin.include_tasks: tasks/vpro-python.yml
 
@@ -45,9 +63,9 @@
             'apply': vpro_apply | bool,
             'network_apply': lookup('ansible.builtin.env', 'VPRO_NETWORK_APPLY') == 'yes',
             'password': lookup('ansible.builtin.env', vpro_password_env),
-            'amt_ip': lookup('ansible.builtin.env', 'VPRO_AMT_IP'),
-            'dns': lookup('ansible.builtin.env', 'VPRO_AMT_DNS'),
-            'gateway': lookup('ansible.builtin.env', 'VPRO_AMT_GATEWAY') | default('172.16.20.254', true),
+            'amt_ip': vpro_profile.amt_ip,
+            'dns': vpro_profile.dns,
+            'gateway': vpro_profile.gateway,
             'os_ips': groups['k8s_homelab'] | map('extract', hostvars, 'ansible_host') | list
           } | to_json | b64encode }}
         expand_argument_vars: false

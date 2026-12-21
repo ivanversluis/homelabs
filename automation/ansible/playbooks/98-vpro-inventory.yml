@@ -15,6 +15,9 @@
       exec(compile(base64.b64decode("{{ vpro_helper | b64encode }}"),"vpro.py","exec"))
 
   tasks:
+    - name: Load non-secret AMT profiles
+      ansible.builtin.include_tasks: tasks/vpro-profiles.yml
+
     - name: Discover existing Python
       ansible.builtin.include_tasks: tasks/vpro-python.yml
 

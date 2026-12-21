@@ -23,8 +23,9 @@ running Linux hosts; it is **not** independent of Kubernetes/Vault availability.
   secrets; retain physical recovery access and use unique passwords.
 - The supplied AMT IP is an operator-reserved address, not automatically
   allocated by Ansible. Check DHCP pools, reservations and existing devices.
-  Proposed plan only: master01 .210, worker01 .211 (previously observed),
-  worker02 .212, worker03 .213; confirm each before use. OS IPs remain .200–.203.
+  Master01 .100 has been validated by the operator. Worker01 was previously
+  observed at .211. A proposed contiguous plan is .100–.103; reserve and
+  confirm .101–.103 before configuring them. OS IPs remain .200–.203.
 - Config uses RPC v3.1.4 (Linux x64), pinned to the published SHA-256 release
   archive digest. Review/version upgrades separately. Operator-installed RPC
   at the managed path is accepted only if root-owned, non-symlink,
@@ -47,9 +48,12 @@ this read-only inventory tolerates a failed direct SSH probe so that the
 report can label that node inaccessible. If Vault or Semaphore is down, use
 the independently running Synology DMT Console or physical access.
 
-The inventory prints a consolidated Markdown table and per-node hardware,
-BIOS, CPU, MEI, RPC, AMT version/build/SKU, mode, management IP, link, MAC,
-TLS, serial device/getty, and AMT health checks. If RPC is absent, only
+The inventory prints an aligned Markdown fleet report: local-ready/ACM/drift
+counts, desired versus actual AMT IP, DHCP/link, firmware, mode, TLS, serial
+getty, hardware/PCI and per-node health-check tables. MATCH means only the
+desired IP matches and DHCP is off; it does not verify gateway/DNS or prove
+external console reachability. Nodes without a desired address are UNPLANNED.
+Semaphore's Ansible callback wraps the report lines in its normal debug output. If RPC is absent, only
 hardware/OS data is available; no installation occurs. A working system
 Python or the existing control-tower standalone Python is required. No
 password is required for basic hardware/MEI discovery; optional per-node
@@ -109,24 +113,84 @@ Use the same Bash template mechanism, but require one explicit node:
 ["playbook=playbooks/99-vpro-configure.yml", "limit=k8s-worker01"]
 ```
 
-Configure the following runtime environment in Semaphore using the existing
-protected environment/secret mechanism. Do not place the password in the Bash
-arguments, Git, plain-text extra-vars, screenshots or task output.
+### Manage node profiles centrally (non-secret)
 
-| Runtime environment variable | Example / meaning |
+The default desired settings live in
+`automation/ansible/inventories/homelab/group_vars/k8s_homelab.yml`.
+Only master01 .100 is configured by default. Review additional addresses in
+Git before adding them.
+
+Alternatively set one **Environment variable** in the Semaphore Homelab - vPro
+variable group: `VPRO_AMT_CONFIG_JSON`. The current Bash Control Tower runner
+only forwards playbook and limit; it does not pass the Semaphore **Extra
+variables** JSON editor through to Ansible. Do not change the runner to pass
+arbitrary extra-vars, which could override SSH trust and safety controls.
+
+Example JSON environment value (reserve proposed worker addresses first):
+
+```json
+{
+  "defaults": {
+    "gateway": "172.16.20.254"
+  },
+  "nodes": {
+    "k8s-master01": {"amt_ip": "172.16.20.100"},
+    "k8s-worker01": {"amt_ip": "172.16.20.101"},
+    "k8s-worker02": {"amt_ip": "172.16.20.102"},
+    "k8s-worker03": {"amt_ip": "172.16.20.103"}
+  }
+}
+```
+
+Add the actual reachable IPv4 DNS address as `defaults.dns` before applying an
+AMT IP/DHCP change. A node may override `gateway` or `dns`. If keeping worker01
+at its previously observed .211, use .211 in its profile instead. JSON replaces
+the Git profile as a whole; only known inventory hostnames and the documented
+network keys are accepted. Duplicate AMT IPs, OS/gateway collisions, invalid
+addresses and credential/unknown fields are rejected before collection or
+configuration. This is not a DHCP reservation or live IP conflict check.
+
+Remove the old `VPRO_AMT_IP`, `VPRO_AMT_GATEWAY` and `VPRO_AMT_DNS` variables
+when using JSON. Existing single-target jobs without JSON may continue using
+those legacy variables (only the selected node is overridden). Fleet
+inventory ignores legacy scalar settings to avoid applying one desired IP
+to several nodes. Plain Ansible CLI users may also set the non-secret
+`vpro_amt_config` mapping directly with extra-vars; the Semaphore Bash
+runner intentionally does not forward arbitrary extra-vars.
+
+### Credentials and change approvals
+
+Keep the same variable group attached to both playbooks. Use Semaphore's
+protected **Secrets** mechanism with these exact environment variable names:
+
+| Secret environment variable | Value |
 |---|---|
-| VPRO_AMT_PASSWORD_K8S_WORKER01 | Secret: actual remote AMT admin password (not Linux password) |
-| VPRO_AMT_IP | Reserved address for the selected node, e.g. 172.16.20.211 |
-| VPRO_AMT_GATEWAY | Defaults to 172.16.20.254; verify for the selected node |
-| VPRO_AMT_DNS | Actual reachable IPv4 DNS server, required if changing AMT network |
-| VPRO_APPLY | Omit for read-only plan; set exactly yes for supervised apply |
-| VPRO_NETWORK_APPLY | Omit unless changing AMT IP/DHCP; set exactly yes only after reserving address and confirming untagged wired network has no AMT 802.1X profile |
+| VPRO_AMT_PASSWORD_K8S_MASTER01 | master01 remote AMT admin password |
+| VPRO_AMT_PASSWORD_K8S_WORKER01 | worker01 remote AMT admin password |
+| VPRO_AMT_PASSWORD_K8S_WORKER02 | worker02 remote AMT admin password |
+| VPRO_AMT_PASSWORD_K8S_WORKER03 | worker03 remote AMT admin password |
 
-Use separate per-node protected credentials named
-`VPRO_AMT_PASSWORD_K8S_MASTER01`, `VPRO_AMT_PASSWORD_K8S_WORKER02`,
-`VPRO_AMT_PASSWORD_K8S_WORKER03` and the matching target limit/IP. Never share
-the same password across nodes. Keep write templates manual (no schedules).
-Do not permanently leave apply approval enabled on general-purpose templates.
+The password for a given node can be reused by its inventory task,
+configuration task and DMT Console entry. It is the existing firmware AMT
+remote admin password, not the Linux password, Vault SSH certificate or
+necessarily the MEBx password. Provision unique passwords per node to limit
+blast radius. The automation reads credentials; it does not provision,
+rotate or change them. No shared password fallback is implemented. Keep a
+protected, independent break-glass copy in a password manager accessible
+even when the Kubernetes/Vault cluster is unavailable. Never place passwords
+in Git, JSON profiles, Bash arguments, plain-text extra-vars or logs.
+
+The following approvals remain separate environment variables, not part of
+the JSON profile:
+
+| Runtime environment variable | Meaning |
+|---|---|
+| VPRO_APPLY | Omit or no for read-only plan; exactly yes for supervised apply |
+| VPRO_NETWORK_APPLY | Omit or no unless changing AMT IP/DHCP; exactly yes after reservation and confirmation that the wired network has no AMT 802.1X profile |
+
+Keep write templates manual (no schedules). Do not permanently leave apply
+approval enabled on general-purpose templates. The single-node limit,
+ACM-only gate, TLS, SOL/KVM and consent policy are unchanged.
 
 1. Run plan (VPRO_APPLY unset). If RPC is missing, plan reports the pinned
    install step; after approving installation, run inventory again. For
