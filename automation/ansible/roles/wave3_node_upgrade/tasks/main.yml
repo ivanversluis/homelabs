@@ -132,7 +132,7 @@
     esac
     {% endfor %}
     {% if wave3_node_firmware_bootstrap | default(false) | bool %}
-    for pkg in fwupd dmidecode nvme-cli tpm2-tools ethtool intel-ucode; do
+    for pkg in fwupd fwupd-efi udisks2 efibootmgr dmidecode nvme-cli tpm2-tools ethtool intel-ucode; do
       pacman -Si --dbpath "$probe" "$pkg" >/dev/null
     done
     {% endif %}
@@ -218,7 +218,7 @@
 - name: Perform full Arch Linux system upgrade
   ansible.builtin.raw: >-
     pacman -Syu --noconfirm
-    {{ 'fwupd dmidecode nvme-cli tpm2-tools ethtool intel-ucode' if wave3_node_firmware_bootstrap | default(false) | bool else '' }}
+    {{ 'fwupd fwupd-efi udisks2 efibootmgr dmidecode nvme-cli tpm2-tools ethtool intel-ucode' if wave3_node_firmware_bootstrap | default(false) | bool else '' }}
   changed_when: true
   register: wave3_node_pacman_upgrade
 

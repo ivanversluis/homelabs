@@ -16,9 +16,9 @@ import sys
 import tempfile
 import urllib.request
 
-PACKAGES = ["fwupd", "dmidecode", "nvme-cli", "tpm2-tools", "ethtool",
+PACKAGES = ["fwupd", "fwupd-efi", "udisks2", "efibootmgr", "dmidecode", "nvme-cli", "tpm2-tools", "ethtool",
             "intel-ucode", "linux-firmware", "linux"]
-TOOLS = ["fwupdmgr", "dmidecode", "nvme", "tpm2_getcap", "ethtool"]
+TOOLS = ["fwupdmgr", "efibootmgr", "udisksctl", "dmidecode", "nvme", "tpm2_getcap", "ethtool"]
 BIOS_FLOOR = "02.24.01"
 ME_FLOOR = "16.1.42"
 MARKER = Path("/var/lib/homelab-maintenance/firmware-update.json")

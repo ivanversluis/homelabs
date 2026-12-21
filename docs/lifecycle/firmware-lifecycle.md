@@ -86,7 +86,7 @@ see the current package/inventory state. After readiness playbook 50 passes,
 set approval variables and FIRMWARE_APPLY=yes. This explicitly reuses the
 existing wave3_node_upgrade role and its cluster/storage/Kubernetes repository
 candidate/checkpoint gates, worker evacuation, full Arch synchronization,
-reboot, and post-reboot checks. It installs fwupd, dmidecode, nvme-cli,
+reboot, and post-reboot checks. It installs fwupd, fwupd-efi, udisks2, efibootmgr, dmidecode, nvme-cli,
 tpm2-tools, ethtool and intel-ucode in the same full pacman -Syu transaction;
 linux-firmware and installed split firmware packages are upgraded normally.
 This is **not firmware flashing**. It may upgrade other OS packages and
@@ -97,7 +97,10 @@ Start with designated canary worker02; wait for healthy cluster and
 storage before each remaining worker. For the control plane, run 66 immediately
 before bootstrap. Ensure the actual boot configuration loads installed CPU
 microcode (check /sys/devices/system/cpu/cpu0/microcode/version and journal).
-Do not edit bootloader/initramfs blindly. Run 100 again.
+Do not edit bootloader/initramfs blindly. Run 100 again. For UEFI capsules,
+verify UEFI mode, a correctly mounted EFI System Partition, accessible EFI
+variables, and udisks2 availability; fwupd must explicitly offer the BIOS
+update. Do not mount/modify the ESP or disable Secure Boot automatically.
 
 ### 2. Signed LVFS updates
 
