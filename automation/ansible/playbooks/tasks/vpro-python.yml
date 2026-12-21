@@ -1,0 +1,23 @@
+---
+# Raw is deliberate: this works even when the target's Python cannot execute
+# the Ansible module payload. Check the imports the actual helper needs.
+- name: Find a working existing Python interpreter without modifying the host
+  ansible.builtin.raw: |
+    for python in /usr/bin/python3 /opt/homelab-ansible/python-standalone/bin/python3.12; do
+      if test -x "$python" && "$python" -c 'import hashlib,ipaddress,json,os,pathlib,platform,re,subprocess,sys,tarfile,tempfile,urllib.request,base64,io' >/dev/null 2>&1; then
+        printf 'VPRO_PYTHON=%s\n' "$python"
+        exit 0
+      fi
+    done
+    exit 1
+  register: vpro_python
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Record the interpreter from its framed output
+  ansible.builtin.set_fact:
+    vpro_interpreter: >-
+      {{ (vpro_python.stdout | default('') |
+          regex_findall('(?m)^VPRO_PYTHON=(/[^\r\n]+)\r?$') |
+          first) | default('') }}

@@ -83,4 +83,6 @@ jobs:
           bash scripts/lifecycle/tests/configure-semaphore-disk-investigation.sh
 
       - name: Test Intel vPro inventory and ACM safety gates
-        run: python scripts/lifecycle/tests/vpro.py
+        run: |
+          python scripts/lifecycle/tests/vpro.py
+          python scripts/lifecycle/tests/vpro-transport.py

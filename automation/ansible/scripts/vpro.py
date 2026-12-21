@@ -332,7 +332,7 @@ def main():
         if isinstance(value, dict):
             return {k: redact(v) for k, v in value.items()}
         return value
-    print(json.dumps(redact(result)))
+    print("VPRO_RESULT_JSON:" + json.dumps(redact(result)))
 
 
 if __name__ == "__main__":

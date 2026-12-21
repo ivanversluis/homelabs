@@ -56,6 +56,15 @@ password is required for basic hardware/MEI discovery; optional per-node
 passwords allow authenticated health checks. Unknown or unreadable values
 remain unknown. No AMT credentials or raw RPC output are printed.
 
+The password-free collector uses raw SSH with the discovered interpreter,
+without relying on Ansible's remote Python module staging. Optional password
+checks use protected module stdin. The report includes sanitized transport
+status (return code and output lengths) and authenticated-enrichment status.
+A reachable node without a valid baseline marks the task failed; an
+unavailable SSH node is identified separately. Failed authenticated
+collection retains the password-free baseline. If the collector fails, do
+not infer that the AMT hardware or firmware is absent from that result.
+
 ## Step 2: one-time physical BIOS/MEBx provisioning
 
 Intel documents manual reactivation through MEBx as a supported path to ACM:
