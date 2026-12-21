@@ -1,0 +1,27 @@
+---
+# Live gate from the existing trusted control-plane route. All nodes must be
+# Ready, all Longhorn volumes healthy; no force/PDB bypass.
+- name: Require healthy cluster, storage, backup target and Flux
+  ansible.builtin.raw: |
+    set -eu
+    k() { kubectl --kubeconfig=/etc/kubernetes/admin.conf "$@"; }
+    nodes="$(k get nodes -o json)"
+    printf '%s' "$nodes" | jq -e --argjson expected {{ groups['k8s_homelab'] | to_json | quote }} --argjson workers {{ groups['workers'] | to_json | quote }} --arg target {{ inventory_hostname | quote }} '
+      ([.items[].metadata.name] | sort) == ($expected | sort) and
+      all(.items[]; (.metadata.name as $n | $n == $target or ($workers | index($n)) == null or .spec.unschedulable != true)) and
+      all(.items[]; any(.status.conditions[]; .type == "Ready" and .status == "True") and
+        all(.status.conditions[]; (.type != "MemoryPressure" and .type != "DiskPressure" and .type != "PIDPressure") or .status == "False"))' >/dev/null
+    volumes="$(k -n longhorn-system get volumes.longhorn.io -o json)"
+    printf '%s' "$volumes" | jq -e 'all(.items[]; .status.robustness == "healthy")' >/dev/null
+    backup="$(k -n longhorn-system get backuptargets.longhorn.io default -o json)"
+    printf '%s' "$backup" | jq -e '.status.available == true and (.spec.backupTargetURL | length > 0)' >/dev/null
+    tigera="$(k get tigerastatus -o json)"
+    printf '%s' "$tigera" | jq -e '(.items | length > 0) and all(.items[]; any(.status.conditions[]; .type == "Available" and .status == "True") and all(.status.conditions[]; (.type != "Degraded" and .type != "Progressing") or .status != "True"))' >/dev/null
+    for resource in kustomizations.kustomize.toolkit.fluxcd.io helmreleases.helm.toolkit.fluxcd.io; do
+      objects="$(k get "$resource" -A -o json)"
+      printf '%s' "$objects" | jq -e 'all(.items[]; .spec.suspend == true or any(.status.conditions[]; .type == "Ready" and .status == "True"))' >/dev/null
+    done
+    echo "Cluster, Longhorn, backup target, Calico and Flux healthy"
+  delegate_to: k8s-master01
+  changed_when: false
+  check_mode: false

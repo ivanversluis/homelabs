@@ -1,0 +1,52 @@
+---
+# Queries existing tools and refreshes signed LVFS metadata only. Never installs packages or flashes.
+- name: Homelab firmware inventory
+  hosts: k8s_homelab
+  gather_facts: false
+  ignore_unreachable: true
+  vars:
+    firmware_helper: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../scripts/firmware.py') }}"
+    firmware_loader: >-
+      import base64,io,sys;
+      sys.stdin=io.StringIO(base64.b64decode(sys.stdin.read()).decode("utf-8"));
+      exec(compile(base64.b64decode("{{ firmware_helper | b64encode }}"),"firmware.py","exec"))
+    firmware_request:
+      action: inventory
+  tasks:
+    - name: Discover existing Python
+      ansible.builtin.include_tasks: tasks/firmware-python.yml
+
+    - name: Collect BIOS and firmware inventory
+      ansible.builtin.include_tasks: tasks/firmware-collect.yml
+
+    - name: Render fleet report on the controller
+      ansible.builtin.copy:
+        content: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/firmware-inventory.txt.j2') ~ '\n' }}"
+        dest: "{{ lookup('ansible.builtin.env', 'FIRMWARE_INVENTORY_REPORT_FILE') }}"
+        mode: '0600'
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_connection: local
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
+        ansible_become: false
+      run_once: true
+      changed_when: false
+      check_mode: false
+      diff: false
+      when: lookup('ansible.builtin.env', 'FIRMWARE_INVENTORY_REPORT_FILE') | length > 0
+
+    - name: Print inventory when run outside Semaphore runner
+      ansible.builtin.debug:
+        msg: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/firmware-inventory.txt.j2').splitlines() }}"
+      run_once: true
+      when: lookup('ansible.builtin.env', 'FIRMWARE_INVENTORY_REPORT_FILE') | length == 0
+
+    - name: Require valid collection from all reachable hosts
+      ansible.builtin.assert:
+        that:
+          - firmware_report.outcome | default('error') == 'ok'
+        fail_msg: "{{ firmware_report.error | default('Invalid inventory') }}"
+      when:
+        - not (firmware_python.unreachable | default(false))
+        - not (firmware_raw.unreachable | default(false))

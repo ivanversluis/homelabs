@@ -21,6 +21,8 @@ The maintenance process itself is now reusable rather than being a one-off recov
 
 ## Start here
 
+- [Firmware lifecycle](./firmware-lifecycle.md) — weekly BIOS/device firmware inventory and supervised upgrade workflow.
+
 - [Intel vPro / AMT recovery](./vpro-amt.md) — manual ACM provisioning, inventory and post-provisioning reconciliation.
 - [Disk path investigation](./disk-path-investigation.md) — read-only disk usage root and Longhorn drill-down via Semaphore.
 - [Recurring platform upgrade](./recurring-platform-upgrade.md) — normal future Arch + Kubernetes

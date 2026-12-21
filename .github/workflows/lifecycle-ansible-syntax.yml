@@ -11,6 +11,7 @@ on:
       - "docs/lifecycle/containerd-image-prune.md"
       - "docs/lifecycle/disk-path-investigation.md"
       - "docs/lifecycle/vpro-amt.md"
+      - "docs/lifecycle/firmware-lifecycle.md"
       - ".github/workflows/lifecycle-ansible-syntax.yml"
   pull_request:
     paths:
@@ -20,6 +21,7 @@ on:
       - "docs/lifecycle/containerd-image-prune.md"
       - "docs/lifecycle/disk-path-investigation.md"
       - "docs/lifecycle/vpro-amt.md"
+      - "docs/lifecycle/firmware-lifecycle.md"
       - ".github/workflows/lifecycle-ansible-syntax.yml"
   workflow_dispatch:
 
@@ -88,3 +90,9 @@ jobs:
           python scripts/lifecycle/tests/vpro-profiles.py
           python scripts/lifecycle/tests/vpro-transport.py
           bash scripts/lifecycle/tests/vpro-report-output.sh
+
+      - name: Test firmware inventory and upgrade safety gates
+        run: |
+          bash -n scripts/lifecycle/run-firmware-inventory-report.sh
+          python scripts/lifecycle/tests/firmware.py
+          python scripts/lifecycle/tests/firmware-transport.py
