@@ -41,6 +41,8 @@ playbooks/
   95-disk-report.yml                 read-only node filesystem report
   96-containerd-image-prune.yml      weekly CRI-native unused-image cleanup, serial per node
   97-disk-path-investigation.yml     manual read-only root and Longhorn disk drill-down
+  98-vpro-inventory.yml              read-only Intel AMT hardware and health inventory
+  99-vpro-configure.yml              manual single-node post-ACM reconciliation
 ```
 
 ## Two SSH routes
@@ -73,6 +75,10 @@ For read-only disk pressure investigation from Semaphore (no host shell login), 
 `playbooks/97-disk-path-investigation.yml`. Provision its manual task template with
 `bash scripts/lifecycle/configure-semaphore-disk-investigation.sh`; see
 [`../../docs/lifecycle/disk-path-investigation.md`](../../docs/lifecycle/disk-path-investigation.md).
+
+For Intel vPro out-of-band recovery, see the [ACM and SOL runbook](../../docs/lifecycle/vpro-amt.md).
+The inventory is read-only; the configuration play defaults to plan-only and requires an explicit
+single-node limit and intentional approval before changing firmware settings.
 
 ## Non-negotiables
 

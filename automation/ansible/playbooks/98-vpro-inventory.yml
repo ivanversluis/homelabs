@@ -1,0 +1,56 @@
+---
+# Read-only inspection; no tool installation, firmware changes, or package operations.
+- name: Homelab Intel vPro inventory
+  hosts: k8s_homelab
+  gather_facts: false
+  ignore_unreachable: true
+  vars:
+    vpro_password_env: "VPRO_AMT_PASSWORD_{{ inventory_hostname | upper | replace('-', '_') }}"
+    vpro_helper: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../scripts/vpro.py') }}"
+
+  tasks:
+    - name: Find a working existing Python interpreter without modifying the host
+      ansible.builtin.raw: |
+        for python in /usr/bin/python3 /opt/homelab-ansible/python-standalone/bin/python3.12; do
+          if test -x "$python" && "$python" -c 'import json,ssl,subprocess,tarfile' >/dev/null 2>&1; then
+            printf '%s\n' "$python"
+            exit 0
+          fi
+        done
+        exit 1
+      register: vpro_python
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Collect local hardware and AMT state (optional runtime password)
+      ansible.builtin.command:
+        argv:
+          - "{{ vpro_python.stdout | trim }}"
+          - -c
+          - "{{ vpro_helper }}"
+        stdin: "{{ {'action': 'inventory', 'password': lookup('ansible.builtin.env', vpro_password_env)} | to_json }}"
+      vars:
+        ansible_python_interpreter: "{{ vpro_python.stdout | trim }}"
+      register: vpro_inventory_result
+      when:
+        - not (vpro_python.unreachable | default(false))
+        - (vpro_python.rc | default(1)) == 0
+      no_log: true
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Decode sanitized inventory response
+      ansible.builtin.set_fact:
+        vpro_report: "{{ vpro_inventory_result.stdout | from_json }}"
+      when:
+        - not (vpro_inventory_result.unreachable | default(false))
+        - (vpro_inventory_result.rc | default(1)) == 0
+        - (vpro_inventory_result.stdout | default('') | trim).startswith('{')
+      no_log: true
+
+    - name: Print consolidated vPro inventory
+      ansible.builtin.debug:
+        msg: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/vpro-inventory.md.j2').splitlines() }}"
+      run_once: true

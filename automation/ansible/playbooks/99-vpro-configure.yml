@@ -1,0 +1,74 @@
+---
+# Apply post-MEBx configuration to a single physically provisioned ACM node.
+# Default is plan-only; no remote activation/unprovision, reboot or package upgrade.
+- name: Homelab Intel vPro ACM configuration
+  hosts: k8s_homelab
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    vpro_password_env: "VPRO_AMT_PASSWORD_{{ inventory_hostname | upper | replace('-', '_') }}"
+    vpro_apply: "{{ (lookup('ansible.builtin.env', 'VPRO_APPLY') == 'yes') and not ansible_check_mode }}"
+    vpro_helper: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../scripts/vpro.py') }}"
+
+  tasks:
+    - name: Require an explicit single-node limit
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - ansible_limit is defined
+          - ansible_limit == inventory_hostname
+        fail_msg: Specify --limit k8s-worker01 (or one other explicit inventory hostname).
+
+    - name: Find an existing working Python interpreter
+      ansible.builtin.raw: |
+        for python in /usr/bin/python3 /opt/homelab-ansible/python-standalone/bin/python3.12; do
+          if test -x "$python" && "$python" -c 'import json,ssl,subprocess,tarfile' >/dev/null 2>&1; then
+            printf '%s\n' "$python"
+            exit 0
+          fi
+        done
+        exit 1
+      register: vpro_python
+      changed_when: false
+      check_mode: false
+
+    - name: Reconcile ACM firmware and local serial console (or report plan)
+      ansible.builtin.command:
+        argv:
+          - "{{ vpro_python.stdout | trim }}"
+          - -c
+          - "{{ vpro_helper }}"
+        stdin: >-
+          {{ {
+            'action': 'configure',
+            'apply': vpro_apply | bool,
+            'network_apply': lookup('ansible.builtin.env', 'VPRO_NETWORK_APPLY') == 'yes',
+            'password': lookup('ansible.builtin.env', vpro_password_env),
+            'amt_ip': lookup('ansible.builtin.env', 'VPRO_AMT_IP'),
+            'dns': lookup('ansible.builtin.env', 'VPRO_AMT_DNS'),
+            'gateway': lookup('ansible.builtin.env', 'VPRO_AMT_GATEWAY') | default('172.16.20.254', true),
+            'os_ips': groups['k8s_homelab'] | map('extract', hostvars, 'ansible_host') | list
+          } | to_json }}
+      vars:
+        ansible_python_interpreter: "{{ vpro_python.stdout | trim }}"
+      register: vpro_config_result
+      no_log: true
+      changed_when: false
+      check_mode: false
+
+    - name: Decode sanitized result
+      ansible.builtin.set_fact:
+        vpro_report: "{{ vpro_config_result.stdout | from_json }}"
+      no_log: true
+
+    - name: Show plan, actions, and local read-back
+      ansible.builtin.debug:
+        msg: "{{ vpro_report }}"
+      changed_when: (vpro_report.changed | length) > 0
+
+    - name: Require successful local verification after apply
+      ansible.builtin.assert:
+        that:
+          - vpro_report.outcome != 'error'
+          - not (vpro_apply | bool) or vpro_report.outcome == 'locally_configured_external_test_required'
+        fail_msg: "{{ vpro_report.error | default('Manual MEBx ACM provisioning is required; no firmware activation was attempted.') }}"

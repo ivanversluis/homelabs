@@ -1,0 +1,34 @@
+# Intel vPro / AMT inventory
+| Node | OS SSH IP | AMT IPv4 | RPC | Firmware | Mode | TLS | SOL tty | Getty | Local health |
+|---|---|---|---|---|---|---|---|---|---|
+{% for host in ansible_play_hosts_all | sort %}
+{% set h = hostvars[host] %}
+{% set r = h.vpro_report | default({}) %}
+{% set d = r.inventory | default({}) %}
+{% set offline = (h.vpro_python | default({})).unreachable | default(false) or (h.vpro_inventory_result | default({})).unreachable | default(false) %}
+| {{ host }} | {{ h.ansible_host }} | {{ d.amt_ip | default('—', true) }} | {{ d.rpc | default('—', true) }} | {{ d.amt | default('—', true) }} | {{ d.mode | default('—', true) }} | {{ d.tls | default('—', true) }} | {{ (d.sol_ttys | default([])) | join(', ') or '—' }} | {{ (d.getty | default({})).active | default('—') }} | {{ 'SSH unavailable' if offline else d.health | default('no report') }} |
+{% endfor %}
+
+{% for host in ansible_play_hosts_all | sort %}
+{% set h = hostvars[host] %}
+{% set r = h.vpro_report | default({}) %}
+{% set d = r.inventory | default({}) %}
+## {{ host }}
+{% if d %}
+- Hardware: {{ d.hardware }}; CPU: {{ d.cpu }}; BIOS: {{ d.bios }} ({{ d.bios_date }})
+- Kernel: {{ d.kernel }}; architecture: {{ d.arch }}; MEI device: {{ d.mei }}
+- HECI PCI: {{ d.heci_pci | default([]) }}; Serial PCI: {{ d.serial_pci | default([]) }}; Ethernet PCI: {{ d.ethernet_pci | default([]) }}
+- Firmware: {{ d.amt or 'unknown' }} build {{ d.build or 'unknown' }}; SKU: {{ d.sku or 'unknown' }}; features: {{ d.features or 'unknown' }}
+- UUID: {{ d.uuid or 'unknown' }}; provisioning: {{ d.provisioning or 'unknown' }}
+- Wired MAC: {{ d.mac or 'unknown' }}; link: {{ d.link or 'unknown' }}; DHCP: {{ d.dhcp }}; DNS suffix: {{ d.dns_suffix or 'unset/unknown' }}
+- OS IP reported by AMT: {{ d.os_ip or 'unknown' }}; serial getty: {{ d.getty }}
+{% for id, item in d.checks | dictsort %}
+  - {{ id }}: {{ item.status }} — {{ item.message }}
+{% endfor %}
+{% else %}
+- No inventory returned: {{ r.error | default('node inaccessible, Python unavailable or RPC query failed') }}
+{% endif %}
+{% endfor %}
+
+Local health does not prove that the independent Synology console can connect.
+Missing RPC is expected on nodes not yet bootstrapped; inventory never installs it.
