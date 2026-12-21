@@ -48,12 +48,17 @@ this read-only inventory tolerates a failed direct SSH probe so that the
 report can label that node inaccessible. If Vault or Semaphore is down, use
 the independently running Synology DMT Console or physical access.
 
-The inventory prints an aligned Markdown fleet report: local-ready/ACM/drift
+The inventory prints an aligned plain-text fleet report: local-ready/ACM/drift
 counts, desired versus actual AMT IP, DHCP/link, firmware, mode, TLS, serial
 getty, hardware/PCI and per-node health-check tables. MATCH means only the
 desired IP matches and DHCP is off; it does not verify gateway/DNS or prove
 external console reachability. Nodes without a desired address are UNPLANNED.
-Semaphore's Ansible callback wraps the report lines in its normal debug output. If RPC is absent, only
+The Semaphore runner emits a compact plain-text report after the Ansible recap,
+without a JSON debug wrapper. The Jinja template writes to a mode-0600 file on
+the controller, inside the existing private per-run working directory. The
+runner prints the report even if a reachable-node assertion fails, preserves
+Ansible's exit status, and removes the report with the ephemeral credentials.
+Direct Ansible CLI runs without the runner retain a debug-output fallback. If RPC is absent, only
 hardware/OS data is available; no installation occurs. A working system
 Python or the existing control-tower standalone Python is required. No
 password is required for basic hardware/MEI discovery; optional per-node

@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import stat
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -45,9 +46,9 @@ print("VPRO_RESULT_JSON:"+json.dumps(result))
 
 
 def run_case(directory, source, play, expected_rc, markers, password=False,
-             limit="k8s-master01", env_overrides=None):
+             limit="k8s-master01", env_overrides=None, report=False, hosts=HOSTS):
     inventory = directory / "hosts.yml"
-    inventory.write_text(HOSTS)
+    inventory.write_text(hosts)
     override = directory / "vars.json"
     override.write_text(json.dumps({"vpro_helper": source}))
     env = os.environ.copy()
@@ -68,6 +69,11 @@ def run_case(directory, source, play, expected_rc, markers, password=False,
                "-e", "ansible_become=false", "-e", f"@{override}"]
     if limit:
         command += ["--limit", limit]
+    report_path = directory / "vpro-inventory.txt"
+    report_path.unlink(missing_ok=True)
+    if report:
+        command = ["bash", str(ROOT / "scripts/lifecycle/run-vpro-inventory-report.sh"),
+                   str(report_path), *command[1:]]
     result = subprocess.run(
         command,
         cwd=ANSIBLE, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -78,6 +84,20 @@ def run_case(directory, source, play, expected_rc, markers, password=False,
     assert (result.returncode == 0) == expected_rc, result.stdout
     for marker in markers:
         assert marker in result.stdout, result.stdout
+    if report:
+        if not report_path.exists():
+            assert not expected_rc, result.stdout
+            assert "did not produce a readable report" in result.stdout, result.stdout
+        else:
+            report_text = report_path.read_text()
+            assert stat.S_IMODE(report_path.stat().st_mode) == 0o600
+            assert "INTEL vPro / AMT INVENTORY" in report_text
+            assert FIXTURE_PASSWORD not in report_text
+            assert report_text in result.stdout, result.stdout
+            assert "PLAY RECAP" in result.stdout.split(report_text)[0], result.stdout
+            assert '"msg": [' not in result.stdout, result.stdout
+            assert max(map(len, report_text.splitlines())) <= 80, report_text
+    return result.stdout
 
 
 with tempfile.TemporaryDirectory() as work:
@@ -92,14 +112,14 @@ with tempfile.TemporaryDirectory() as work:
                             '    sol_ttys = lambda: []\n'
                             '    main()')
     run_case(directory, actual, "98-vpro-inventory.yml", True,
-             ["missing/unusable", "Raw collector rc=0"])
+             ["missing/unusable", "Raw collector rc=0"], report=True)
     run_case(directory, MOCK, "98-vpro-inventory.yml", True,
-             ["HP fixture", "response received (see WSMAN health)"], password=True)
+             ["HP fixture", "response received (see WSMAN health)"], password=True, report=True)
     failing_auth = MOCK.replace('if password and password !=', 'if password: sys.exit(7)\nif password and password !=')
     run_case(directory, failing_auth, "98-vpro-inventory.yml", True,
-             ["HP fixture", "Password-free baseline retained"], password=True)
+             ["HP fixture", "Password-free baseline retained"], password=True, report=True)
     run_case(directory, "raise SystemExit(7)", "98-vpro-inventory.yml", False,
-             ["collection failed", "Raw collector rc=7"])
+             ["collection failed", "Raw collector rc=7"], report=True)
     run_case(directory, MOCK, "99-vpro-configure.yml", True,
              ['"outcome": "plan"'], password=True)
     run_case(directory, "raise SystemExit(7)", "99-vpro-configure.yml", False,
@@ -114,7 +134,7 @@ with tempfile.TemporaryDirectory() as work:
     run_case(directory, fleet_fixture, "98-vpro-inventory.yml", True,
              ["Nodes: 2 | Local ready: 2 | ACM: 2 | IP drift: 1", "MATCH", "DRIFT",
               "Semaphore JSON environment", "VPRO_AMT_PASSWORD_K8S_WORKER01"],
-             limit=None, env_overrides=json_env)
+             limit=None, env_overrides=json_env, report=True)
     selected_fixture = MOCK.replace('if cfg["apply"] or not password:',
                                     'if cfg["apply"] or not password or cfg["amt_ip"] != "172.16.20.101" or cfg["dns"] != "172.16.16.2" or cfg["gateway"] != "172.16.20.254":')
     run_case(directory, selected_fixture, "99-vpro-configure.yml", True,
@@ -125,8 +145,25 @@ with tempfile.TemporaryDirectory() as work:
              env_overrides={"VPRO_AMT_CONFIG_JSON": json.dumps(fleet)})
     invalid = {"nodes": {"k8s-master01": {"amt_ip": "172.16.20.100", "password": FIXTURE_PASSWORD}}}
     run_case(directory, MOCK, "98-vpro-inventory.yml", False,
-             ["no credentials"], env_overrides={"VPRO_AMT_IP": None, "VPRO_AMT_CONFIG_JSON": json.dumps(invalid)})
+             ["no credentials"], env_overrides={"VPRO_AMT_IP": None, "VPRO_AMT_CONFIG_JSON": json.dumps(invalid)}, report=True)
     run_case(directory, MOCK, "99-vpro-configure.yml", False,
              ["No desired AMT IPv4 for this node"],
              limit="k8s-worker01", env_overrides={"VPRO_AMT_IP": None, "VPRO_AMT_CONFIG_JSON": '{"nodes":{}}'})
-print("Eleven Ansible vPro transport cases passed")
+    # Direct CLI remains backward-compatible without a report-file path.
+    run_case(directory, MOCK, "98-vpro-inventory.yml", True,
+             ["INTEL vPro / AMT INVENTORY", "HP fixture"])
+    # Simulate offline SSH using a local executable, never sending a packet.
+    offline_ssh = directory / "offline-ssh"
+    offline_ssh.write_text("#!/bin/sh\necho 'fixture: connection refused' >&2\nexit 255\n")
+    offline_ssh.chmod(0o700)
+    offline_hosts = HOSTS.rsplit("ansible_connection: local", 1)
+    offline_hosts = (offline_hosts[0] + "ansible_connection: ssh\n"
+                     + "          ansible_ssh_executable: " + str(offline_ssh)
+                     + offline_hosts[1])
+    run_case(directory, fleet_fixture, "98-vpro-inventory.yml", True,
+             ["SSH unavailable: 1", "SSH OFFLINE", "k8s-worker01"],
+             limit=None, env_overrides=json_env, report=True, hosts=offline_hosts)
+    run_case(directory, fleet_fixture, "98-vpro-inventory.yml", True,
+             ["SSH unavailable: 1", "SSH OFFLINE", "k8s-worker01"],
+             limit="k8s-worker01", env_overrides=json_env, report=True, hosts=offline_hosts)
+print("Fourteen Ansible vPro transport cases passed")

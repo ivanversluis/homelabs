@@ -143,10 +143,28 @@
               (rc={{ (vpro_authenticated_result | default({})).rc | default('unavailable') }}).
               Password-free baseline retained.
 
-    - name: Print consolidated vPro inventory
+    - name: Render consolidated vPro inventory on the controller
+      ansible.builtin.copy:
+        content: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/vpro-inventory.md.j2') ~ '\n' }}"
+        dest: "{{ lookup('ansible.builtin.env', 'VPRO_INVENTORY_REPORT_FILE') }}"
+        mode: '0600'
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_connection: local
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
+        ansible_become: false
+      run_once: true
+      changed_when: false
+      check_mode: false
+      diff: false
+      when: lookup('ansible.builtin.env', 'VPRO_INVENTORY_REPORT_FILE') | length > 0
+
+    - name: Print consolidated vPro inventory (direct Ansible fallback)
       ansible.builtin.debug:
         msg: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/vpro-inventory.md.j2').splitlines() }}"
       run_once: true
+      when: lookup('ansible.builtin.env', 'VPRO_INVENTORY_REPORT_FILE') | length == 0
 
     - name: Require a valid baseline for reachable nodes
       ansible.builtin.assert:

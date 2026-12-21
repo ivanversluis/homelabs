@@ -251,5 +251,9 @@ ANSIBLE_ARGS=(
 log "Running automation/ansible/$CONTROL_TOWER_PLAYBOOK as $SSH_PRINCIPAL"
 [[ -z "$CONTROL_TOWER_LIMIT" ]] || log "Ansible limit: $CONTROL_TOWER_LIMIT"
 cd "$ANSIBLE_DIR"
-ansible-playbook "${ANSIBLE_ARGS[@]}"
+if [[ "$CONTROL_TOWER_PLAYBOOK" == "playbooks/98-vpro-inventory.yml" ]]; then
+  bash "$SCRIPT_DIR/run-vpro-inventory-report.sh" "$WORKDIR/vpro-inventory.txt" "${ANSIBLE_ARGS[@]}"
+else
+  ansible-playbook "${ANSIBLE_ARGS[@]}"
+fi
 log "Playbook completed successfully; ephemeral credentials will now be revoked and deleted"

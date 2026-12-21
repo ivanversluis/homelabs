@@ -87,3 +87,4 @@ jobs:
           python scripts/lifecycle/tests/vpro.py
           python scripts/lifecycle/tests/vpro-profiles.py
           python scripts/lifecycle/tests/vpro-transport.py
+          bash scripts/lifecycle/tests/vpro-report-output.sh
