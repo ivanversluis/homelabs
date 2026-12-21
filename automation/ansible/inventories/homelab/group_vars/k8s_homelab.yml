@@ -1,0 +1,18 @@
+---
+# Non-secret desired AMT settings. Confirm reservations before adding nodes.
+# These defaults may be replaced by VPRO_AMT_CONFIG_JSON in Semaphore.
+# Passwords must NEVER be stored in this map.
+vpro_amt_config:
+  defaults:
+    gateway: 172.16.20.254
+    # dns: actual reachable IPv4 DNS server (required for network changes)
+  nodes:
+    k8s-master01:
+      amt_ip: 172.16.20.100
+    # Only master01's new address has been verified. After reserving addresses:
+    # k8s-worker01:
+    #   amt_ip: 172.16.20.101
+    # k8s-worker02:
+    #   amt_ip: 172.16.20.102
+    # k8s-worker03:
+    #   amt_ip: 172.16.20.103

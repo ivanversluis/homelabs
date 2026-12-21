@@ -85,4 +85,5 @@ jobs:
       - name: Test Intel vPro inventory and ACM safety gates
         run: |
           python scripts/lifecycle/tests/vpro.py
+          python scripts/lifecycle/tests/vpro-profiles.py
           python scripts/lifecycle/tests/vpro-transport.py
