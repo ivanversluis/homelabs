@@ -1,0 +1,169 @@
+{# Plain-text console report. Keep summary rows <= 80 characters without JSON indent. #}
+{% macro val(value) -%}
+{%- if value is undefined or value is none or value == '' -%}-
+{%- else -%}{{ value | string | regex_replace('[\r\n\t]', ' ') }}
+{%- endif -%}
+{%- endmacro %}
+{% macro detail(label, value) -%}
+{{ '  %-19s ' | format(label ~ ':') }}{{ val(value) | wordwrap(57, true, '\n' ~ (' ' * 22)) }}
+{%- endmacro %}
+{% macro mode(value) -%}
+{%- set m = value | default('unknown', true) | lower -%}
+{%- if m in ['admin control mode', 'activated in admin control mode', 'acm'] -%}ACM
+{%- elif m in ['client control mode', 'activated in client control mode', 'ccm'] -%}CCM
+{%- else -%}{{ m | replace('pre-provisioning state', 'unprovisioned') }}
+{%- endif -%}
+{%- endmacro %}
+{% macro ip_status(d, desired) -%}
+{%- if not desired -%}UNPLANNED
+{%- elif d.dhcp | default(none) is sameas true -%}DRIFT
+{%- elif not d.amt_ip | default('') or d.amt_ip == '0.0.0.0' -%}UNKNOWN
+{%- elif d.amt_ip != desired -%}DRIFT
+{%- elif d.dhcp | default(none) is sameas false -%}MATCH
+{%- else -%}UNKNOWN
+{%- endif -%}
+{%- endmacro %}
+{% macro check_result(checks, name) -%}
+{%- set status = checks.get(name, {}).status | default('-') -%}
+{{ 'N/A' if status == 'not_evaluated' else status | upper }}
+{%- endmacro %}
+{% macro health(h, r, d) -%}
+{%- if (h.vpro_python | default({})).unreachable | default(false) or (h.vpro_inventory_result | default({})).unreachable | default(false) -%}SSH unavailable
+{%- elif r.outcome | default('error') != 'inventory' -%}collection failed
+{%- else -%}{{ d.health | default('unknown', true) }}
+{%- endif -%}
+{%- endmacro %}
+{% set totals = namespace(ready=0, acm=0, drift=0, unavailable=0, unknown=0, failed=0) %}
+{% for host in ansible_play_hosts_all | sort %}
+{% set h = hostvars[host] %}
+{% set r = h.vpro_report | default({}) %}
+{% set d = r.inventory | default({}) %}
+{% set state = health(h, r, d) %}
+{% if state == 'ready' %}{% set totals.ready = totals.ready + 1 %}
+{% elif state == 'SSH unavailable' %}{% set totals.unavailable = totals.unavailable + 1 %}
+{% elif state == 'unknown' %}{% set totals.unknown = totals.unknown + 1 %}
+{% else %}{% set totals.failed = totals.failed + 1 %}{% endif %}
+{% if mode(d.mode) == 'ACM' %}{% set totals.acm = totals.acm + 1 %}{% endif %}
+{% if ip_status(d, (h.vpro_profile | default({})).amt_ip | default('')) == 'DRIFT' %}{% set totals.drift = totals.drift + 1 %}{% endif %}
+{% endfor %}
+==============================================================================
+INTEL vPro / AMT INVENTORY
+==============================================================================
+
+Nodes: {{ ansible_play_hosts_all | length }} | Local ready: {{ totals.ready }} | ACM: {{ totals.acm }} | IP drift: {{ totals.drift }}
+Unknown: {{ totals.unknown }} | Not ready / failed: {{ totals.failed }} | SSH unavailable: {{ totals.unavailable }}
+{{ detail('Profile source', vpro_profiles.source | default('not available')) }}
+
+MANAGEMENT NETWORK
+------------------------------------------------------------------------------
+{% set network_row = '%-12.12s  %-15.15s  %-15.15s  %-15.15s  %-9.9s' %}
+{{ network_row | format('NODE', 'LINUX IP', 'DESIRED AMT', 'ACTUAL AMT', 'IP STATE') }}
+{{ network_row | format('-' * 12, '-' * 15, '-' * 15, '-' * 15, '-' * 9) }}
+{% for host in ansible_play_hosts_all | sort %}
+{% set h = hostvars[host] %}
+{% set d = (h.vpro_report | default({})).inventory | default({}) %}
+{% set desired = (h.vpro_profile | default({})).amt_ip | default('') %}
+{{ network_row | format(host, h.ansible_host, val(desired), val(d.amt_ip), ip_status(d, desired)) }}
+{% endfor %}
+
+FIRMWARE
+------------------------------------------------------------------------------
+{% set firmware_row = '%-12.12s  %-16.16s  %-10.10s  %-13.13s  %-6.6s  %-13.13s' %}
+{{ firmware_row | format('NODE', 'RPC', 'AMT', 'MODE', 'TLS', 'LOCAL HEALTH') }}
+{{ firmware_row | format('-' * 12, '-' * 16, '-' * 10, '-' * 13, '-' * 6, '-' * 13) }}
+{% for host in ansible_play_hosts_all | sort %}
+{% set h = hostvars[host] %}
+{% set r = h.vpro_report | default({}) %}
+{% set d = r.inventory | default({}) %}
+{% set state = health(h, r, d) %}
+{# Use short but explicit labels in the table; full health stays in node details. #}
+{% set short_state = {'SSH unavailable': 'SSH OFFLINE', 'collection failed': 'COLL. FAILED', 'not_ready': 'NOT READY'}.get(state, state | upper) %}
+{{ firmware_row | format(host, val(d.rpc), val(d.amt), mode(d.mode), val(d.tls), short_state) }}
+{% endfor %}
+
+CONSOLE READINESS (LOCAL CHECKS)
+------------------------------------------------------------------------------
+{% set console_row = '%-12.12s  %-5.5s  %-5.5s  %-7.7s  %-7.7s  %-8.8s  %-5.5s' %}
+{{ console_row | format('NODE', 'SOL', 'KVM', 'CONSENT', 'TTY', 'GETTY', 'WSMAN') }}
+{{ console_row | format('-' * 12, '-' * 5, '-' * 5, '-' * 7, '-' * 7, '-' * 8, '-' * 5) }}
+{% for host in ansible_play_hosts_all | sort %}
+{% set h = hostvars[host] %}
+{% set d = (h.vpro_report | default({})).inventory | default({}) %}
+{% set checks = d.checks | default({}) %}
+{{ console_row | format(host, check_result(checks, 'sol_redirection'), check_result(checks, 'kvm_redirection'), check_result(checks, 'kvm_user_consent'), val((d.sol_ttys | default([])) | join(', ')), val((d.getty | default({})).active), check_result(checks, 'wsman_session')) }}
+{% endfor %}
+
+NODE DETAILS
+==============================================================================
+{% for host in ansible_play_hosts_all | sort %}
+{% set h = hostvars[host] %}
+{% set r = h.vpro_report | default({}) %}
+{% set d = r.inventory | default({}) %}
+{% set desired = h.vpro_profile | default({}) %}
+
+{{ host }}  [{{ health(h, r, d) }}]
+------------------------------------------------------------------------------
+{% if d %}
+{{ detail('Model', d.hardware) }}
+{{ detail('CPU', d.cpu) }}
+{{ detail('BIOS', val(d.bios) ~ ' (' ~ val(d.bios_date) ~ ')') }}
+{{ detail('Kernel / arch', val(d.kernel) ~ ' / ' ~ val(d.arch)) }}
+{{ detail('MEI device', 'present' if d.mei | default(false) else 'missing') }}
+{{ detail('AMT / build', val(d.amt) ~ ' / ' ~ val(d.build)) }}
+{{ detail('SKU / features', val(d.sku) ~ ' / ' ~ val(d.features)) }}
+{{ detail('UUID', d.uuid) }}
+{{ detail('Provisioning', d.provisioning) }}
+{{ detail('Wired MAC', d.mac) }}
+{{ detail('OS IP (AMT)', d.os_ip) }}
+{% set dhcp = d.dhcp | default(none) %}
+{{ detail('DHCP / Link', ('yes' if dhcp is sameas true else ('no' if dhcp is sameas false else '-')) ~ ' / ' ~ val(d.link)) }}
+{{ detail('DNS suffix', d.dns_suffix) }}
+{{ detail('Desired gateway/DNS', val(desired.gateway) ~ ' / ' ~ val(desired.dns)) }}
+{{ detail('Serial getty', val((d.getty | default({})).enabled) ~ ' / ' ~ val((d.getty | default({})).active)) }}
+{{ detail('Serial tty', (d.sol_ttys | default([])) | join(', ')) }}
+
+  PCI INTERFACES
+{% set pci_row = '  %-10.10s  %-12.12s  %-13.13s  %-12.12s' %}
+{{ pci_row | format('TYPE', 'ADDRESS', 'VENDOR:DEVICE', 'DRIVER') }}
+{% for label, devices in [('HECI', d.heci_pci | default([])), ('Serial', d.serial_pci | default([])), ('Ethernet', d.ethernet_pci | default([]))] %}
+{% for pci in devices %}
+{{ pci_row | format(label, pci.address, (pci.vendor | replace('0x', '')) ~ ':' ~ (pci.device | replace('0x', '')), val(pci.driver)) }}
+{% else %}
+{{ pci_row | format(label, '-', '-', '-') }}
+{% endfor %}
+{% endfor %}
+
+{% set checks = d.checks | default({}) %}
+{% if checks %}
+{% set check_totals = namespace(pass=0, warn=0, fail=0, other=0) %}
+{% for id, item in checks | dictsort %}
+{% if item.status == 'pass' %}{% set check_totals.pass = check_totals.pass + 1 %}
+{% elif item.status == 'warn' %}{% set check_totals.warn = check_totals.warn + 1 %}
+{% elif item.status == 'fail' %}{% set check_totals.fail = check_totals.fail + 1 %}
+{% else %}{% set check_totals.other = check_totals.other + 1 %}{% endif %}
+{% endfor %}
+  HEALTH CHECKS
+  {{ check_totals.pass }} PASS / {{ check_totals.warn }} WARN / {{ check_totals.fail }} FAIL / {{ check_totals.other }} NOT EVALUATED
+{% for id, item in checks | dictsort %}
+{% set label = 'N/A' if item.status == 'not_evaluated' else item.status | upper %}
+  {{ '%-5s' | format(label) }} {{ (id | replace('_', ' ') ~ ': ' ~ val(item.message)) | wordwrap(70, true, '\n' ~ (' ' * 8)) }}
+{% endfor %}
+{% else %}
+  No AMT checks returned (RPC missing/unusable or firmware data unavailable).
+{% endif %}
+{% else %}
+{{ detail('No inventory', r.error | default('node inaccessible, Python unavailable or RPC query failed')) }}
+{% endif %}
+
+{{ detail('Collector', h.vpro_transport | default("no transport result")) }}
+{{ detail('Auth enrichment', h.vpro_auth_status | default("not attempted")) }}
+{{ detail('Credential ref', 'VPRO_AMT_PASSWORD_' ~ (host | upper | replace('-', '_'))) }}
+{% endfor %}
+
+==============================================================================
+Local health does not prove that the independent Synology console can connect.
+Missing RPC is expected before bootstrap; inventory never installs it.
+ACM = Admin Control Mode; CCM = Client Control Mode.
+MATCH = desired AMT IPv4 matches and DHCP is off; UNPLANNED = no desired IP.
+Desired gateway/DNS are not live read-back.
+==============================================================================

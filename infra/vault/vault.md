@@ -13,24 +13,39 @@
 
 Provide centralized secrets and short-lived SSH signing for applications, External Secrets Operator (ESO) and the Semaphore/Ansible control tower. Vault is foundational infrastructure, so independent break-glass access and backups must work when Vault is sealed or unreachable.
 
-## Production implementation — still active and unchanged
+## Production desired state
 
-- **GitOps:** `infra/vault/helmrelease.yaml`, reconciled by Flux.
-- **Namespace:** `vault`; chart pinned to **0.34.1** in current Git. This is the *declared deployed chart version*, not a claim about the newest upstream release.
-- **Mode:** one standalone Vault server, **file backend** at `/vault/data`, RWO PVC (10Gi).
-- **StorageClass in Git:** `null` (inherits current default on claim creation); the existing PVC's actual class must be queried live. Operator-reported preflight for #256 indicates the older existing production PV is `local-path` with `Retain`.
-- **Networking:** API TCP 8200 (ClusterIP); UI enabled; telemetry retention 12h.
-- **Seal:** manual Shamir after restart; there is no approved production auto-unseal design.
-- **Status:** production storage, service wiring and seal configuration are **NOT** migrated by PR #355.
+- **GitOps:** `infra/vault/helmrelease.yaml`, reconciled by Flux. Do not reconcile this configuration against unmigrated file storage; complete the supervised [production cutover](../../docs/lifecycle/vault-production-cutover.md) first.
+- **Namespace:** `vault`; chart **0.34.1**, server image **hashicorp/vault:2.0.4**.
+- **Mode:** three integrated Raft voters, one active leader, two standby members; majority of two required.
+- **Storage:** dedicated 10Gi RWO `longhorn-worker` claims; retain on scale-down and StatefulSet deletion. Preserve the original retained file-backend PV, scratch claim and backups throughout the rollback interval.
+- **Placement:** hard worker and pod anti-affinity, PDB maxUnavailable=1, OnDelete update strategy. Never deliberately disrupt two voters.
+- **Networking:** original ClusterIP and UI Service contracts, API TCP 8200, Raft TCP 8201, telemetry retention 12h. Production Kubernetes auth delegation stays enabled.
+- **Seal:** manual Shamir after restart; no auto-unseal is configured. A sealed pod remains live but is excluded from ready service endpoints.
+- **Probes:** bounded 111-second liveness startup delay, ongoing liveness checks, strict readiness. This setting alone does not establish a recovery-time guarantee.
+- **Flux:** preserve release history, no automatic failure remediation, normal Helm wait after maintenance.
 
-## Candidate HA architecture — GitOps excluded
+The candidate under `candidates/raft-ha/` is intentionally excluded from GitOps
+and retains the rehearsal baseline. The migration guide and historical
+rehearsal report are preparation records, not current live-status reports.
 
-`infra/vault/candidates/raft-ha/helmrelease.yaml` defines a proposed 3-member Vault 2.0.4 integrated Raft cluster, Longhorn worker-specific RWO 10Gi claims, three-worker anti-affinity, a PDB and operator-assisted manual unseal. The review branch also adds a non-root initialization container for `/vault/data/raft` on fresh PVCs.
+## Recovery and validation
 
-The **synthetic** rehearsal on 19 October 2026 proved migration data integrity, all three voters, automated leader election under one node loss, recovery, and verified off-cluster Raft snapshot export. The **disposable restore target** is safely left `Initialized=false`, `Sealed=true`; snapshot restoration has **not** been performed.
+Use the [migration guide](../../docs/lifecycle/vault-raft-migration.md) and
+[production cutover checklist](../../docs/lifecycle/vault-production-cutover.md).
+Before resuming the owning Flux Kustomization, verify its source revision
+contains the activation change, compare the exact desired values locally,
+confirm three healthy voters and independent verified backups, and validate
+ESO and SSH signing. Do not rerun migration on initialized Raft storage.
 
-**Open production gates:** isolated snapshot restoration, retained-file rollback, probe/startup recovery, production ESO/Kubernetes auth/Semaphore integration, daily independent snapshot automation, approved RTO/RPO, key custody and maintenance signoff. See the [migration guide](../../docs/lifecycle/vault-raft-migration.md).
+Scheduled independently accessible Raft backups, retention, recovery drills,
+key custody and recovery objectives require ongoing operator ownership; do
+not infer a 24h RPO from a one-off snapshot.
 
 ## Operator safety
 
 Never initialize Vault just because its pod is unready. Distinguish `Sealed=true` from `Initialized=false`; do not delete the old PVC/PV or run `vault operator migrate` over initialized Raft data. Keep Shamir shares/tokens and Vault backup contents outside Git, tickets, chat and command arguments. The legacy `scripts/vault-post-deploy.sh` is a bootstrap script and must not be used for the Raft cutover or failover recovery.
+
+## Human authentication
+
+See the [OIDC and group RBAC operator runbook](oidc/README.md) for the Kong route, existing Authentik deployment and controlled Vault role configuration (#474).

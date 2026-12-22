@@ -1,3 +1,5 @@
+# Production Raft desired state. Existing file-backed installations must first follow
+# the supervised migration runbook (docs/lifecycle/vault-production-cutover.md).
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -16,33 +18,52 @@ spec:
   install:
     crds: CreateReplace
     remediation:
-      retries: 5
+      retries: 0
+      remediateLastFailure: false
   upgrade:
     crds: CreateReplace
     remediation:
-      retries: 5
-  # Vault starts sealed — do not uninstall on upgrade failure
+      retries: 0
+      remediateLastFailure: false
   uninstall:
     keepHistory: true
   values:
     server:
       enabled: true
-      standalone:
+      image:
+        repository: hashicorp/vault
+        tag: "2.0.4"
+      authDelegator:
         enabled: true
-        config: |
-          ui = true
-          listener "tcp" {
-            tls_disable = 1
-            address = "[::]:8200"
-            cluster_address = "[::]:8201"
-          }
-          storage "file" {
-            path = "/vault/data"
-          }
-          telemetry {
-            disable_hostname = true
-            prometheus_retention_time = "12h"
-          }
+      standalone:
+        enabled: false
+      ha:
+        enabled: true
+        replicas: 3
+        disruptionBudget:
+          enabled: true
+          maxUnavailable: 1
+        raft:
+          enabled: true
+          # The environment variable VAULT_RAFT_NODE_ID becomes the Pod name,
+          # matching node_id=vault-0 used during operator migrate.
+          setNodeId: true
+          config: |
+            ui = true
+            disable_mlock = true
+            listener "tcp" {
+              tls_disable = 1
+              address = "[::]:8200"
+              cluster_address = "[::]:8201"
+            }
+            storage "raft" {
+              path = "/vault/data/raft"
+            }
+            service_registration "kubernetes" {}
+            telemetry {
+              disable_hostname = true
+              prometheus_retention_time = "12h"
+            }
       service:
         enabled: true
         type: ClusterIP
@@ -50,10 +71,68 @@ spec:
       dataStorage:
         enabled: true
         size: 10Gi
-        # Use null to inherit the cluster default StorageClass.
-        # Change to "local-path" if your cluster uses Rancher local-path-provisioner.
-        storageClass: null
+        storageClass: longhorn-worker
         accessMode: ReadWriteOnce
+      # All Raft members must have the nested storage path present.
+      # The migrated vault-0 already has /vault/data/raft; new PVCs do not.
+      # This idempotent, non-root init runs before each member, preserving
+      # any existing database and avoiding a root/chown init container.
+      extraInitContainers:
+        - name: prepare-raft-directory
+          image: busybox:1.38
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              mkdir -p /vault/data/raft
+              chmod 0700 /vault/data/raft
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 100
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /vault/data
+      persistentVolumeClaimRetentionPolicy:
+        whenDeleted: Retain
+        whenScaled: Retain
+      # Avoid surprise rolling restarts; each Vault member needs manual unseal.
+      updateStrategyType: OnDelete
+      # Explicitly restrict servers to the three current Longhorn workers.
+      # Both rules are hard constraints: never colocate two Vault voters.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - k8s-worker01
+                      - k8s-worker02
+                      - k8s-worker03
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: vault
+                  app.kubernetes.io/instance: vault
+                  component: server
+              topologyKey: kubernetes.io/hostname
+      terminationGracePeriodSeconds: 30
       resources:
         requests:
           memory: 256Mi
@@ -61,15 +140,21 @@ spec:
         limits:
           memory: 512Mi
           cpu: 500m
-      # Probes tuned for sealed Vault: return 204 when sealed/uninit so
-      # the pod stays up and can be unsealed without Kubernetes killing it.
+      # Sealed and uninitialized members must NOT receive API traffic.
       readinessProbe:
         enabled: true
-        path: "/v1/sys/health?standbyok=true&sealedcode=204&uninitcode=204"
+        path: "/v1/sys/health?standbyok=true&perfstandbyok=true"
+      # Keep sealed pods alive for manual unseal (do not restart-loop them).
+      # Bounded initial grace; sealed/uninitialized health remains live but not ready.
       livenessProbe:
         enabled: true
         path: "/v1/sys/health?standbyok=true&sealedcode=204&uninitcode=204"
-        initialDelaySeconds: 60
+        initialDelaySeconds: 111
+        # Explicit chart 0.34.1 defaults, kept unchanged during the delay trial.
+        periodSeconds: 5
+        timeoutSeconds: 3
+        failureThreshold: 2
+        successThreshold: 1
     ui:
       enabled: true
       serviceType: ClusterIP

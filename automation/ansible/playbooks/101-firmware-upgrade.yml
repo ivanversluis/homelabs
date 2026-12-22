@@ -1,0 +1,260 @@
+---
+# Plan by default. Exactly one host, one explicit device and version per flash.
+# Firmware actions never reboot; bootstrap uses existing coordinated OS maintenance (reboots).
+- name: Homelab supervised firmware lifecycle
+  hosts: k8s_homelab
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    firmware_action: "{{ lookup('ansible.builtin.env', 'FIRMWARE_ACTION') | default('plan', true) }}"
+    firmware_apply: "{{ lookup('ansible.builtin.env', 'FIRMWARE_APPLY') == 'yes' and not ansible_check_mode }}"
+    firmware_kind: "{{ 'bios' if firmware_action == 'prepare-bios' else 'lvfs' }}"
+    firmware_worker: "{{ inventory_hostname in groups['workers'] }}"
+    firmware_device: "{{ lookup('ansible.builtin.env', 'FIRMWARE_DEVICE_ID') }}"
+    firmware_version: "{{ lookup('ansible.builtin.env', 'FIRMWARE_VERSION') }}"
+    firmware_sha256: "{{ lookup('ansible.builtin.env', 'FIRMWARE_SHA256') }}"
+    firmware_helper: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../scripts/firmware.py') }}"
+    firmware_loader: >-
+      import base64,io,sys;
+      sys.stdin=io.StringIO(base64.b64decode(sys.stdin.read()).decode("utf-8"));
+      exec(compile(base64.b64decode("{{ firmware_helper | b64encode }}"),"firmware.py","exec"))
+    firmware_selection:
+      device: "{{ firmware_device }}"
+      version: "{{ firmware_version }}"
+      sha256: "{{ firmware_sha256 }}"
+      kind: "{{ firmware_kind }}"
+  tasks:
+    - name: Require one explicit known node and supported action
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - ansible_limit is defined
+          - ansible_limit == inventory_hostname
+          - inventory_hostname in groups['k8s_homelab']
+          - firmware_action in ['plan', 'bootstrap', 'stage', 'prepare-bios', 'verify']
+          - not (firmware_apply | bool) or firmware_action != 'plan'
+        fail_msg: Specify an exact node limit and a supported firmware action.
+
+    - name: Require recovery approval before any mutation
+      ansible.builtin.assert:
+        that:
+          - lookup('ansible.builtin.env', 'FIRMWARE_RECOVERY_CONFIRMED') == 'yes'
+          - lookup('ansible.builtin.env', 'FIRMWARE_APPROVED_NODE') == inventory_hostname
+          - firmware_worker | bool or lookup('ansible.builtin.env', 'FIRMWARE_MASTER_APPROVED') == 'yes'
+        fail_msg: >-
+          Confirm independent console access, AC power, backups, LUKS recovery and explicit node
+          approval; master01 requires separate approval after validated worker maintenance.
+      when: firmware_apply | bool
+
+    - name: Find a working Python interpreter
+      ansible.builtin.include_tasks: tasks/firmware-python.yml
+
+    - name: Require working collector interpreter
+      ansible.builtin.assert:
+        that:
+          - firmware_interpreter | length > 0
+
+    - name: Collect current device inventory or validate exact proposed selection
+      ansible.builtin.include_tasks: tasks/firmware-collect.yml
+      vars:
+        firmware_request: >-
+          {{ firmware_selection | combine({'action':
+             'verify' if firmware_action == 'verify' else
+             'plan' if firmware_action in ['stage', 'prepare-bios'] or
+             (firmware_action == 'plan' and firmware_device | length > 0) else
+             'inventory'}) }}
+
+    - name: Require verified plan or read-back
+      ansible.builtin.assert:
+        that:
+          - firmware_report.outcome | default('error') == 'ok'
+        fail_msg: "{{ firmware_report.error | default('No verified firmware response') }}"
+
+    - name: Display per-node plan and firmware coverage
+      ansible.builtin.debug:
+        msg: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/firmware-inventory.txt.j2').splitlines() }}"
+
+    - name: Display approved target or read-back marker
+      ansible.builtin.debug:
+        msg:
+          action: "{{ firmware_action }}"
+          apply: "{{ firmware_apply | bool }}"
+          selected: "{{ firmware_report.marker | default({}) }}"
+          next: "A successful firmware stage still requires supervised reboot and verified read-back."
+
+    # Separate prerequisite provisioning, via the existing coordinated full
+    # Arch upgrade role. No pacman -Sy <package> or hidden package mutations.
+    - name: Bootstrap firmware tooling in reviewed Arch maintenance window
+      when:
+        - firmware_action == 'bootstrap'
+        - firmware_apply | bool
+      block:
+        - name: Gate package bootstrap on unchanged reviewed Kubernetes target and no pending flash
+          ansible.builtin.assert:
+            that:
+              - lifecycle_kubernetes_current_version == lifecycle_kubernetes_target_version
+              - not (firmware_report.maintenance_pending | bool)
+            fail_msg: Finish the reviewed Kubernetes upgrade or previous firmware maintenance first.
+        - name: Reuse coordinated host package maintenance and recovery gates
+          ansible.builtin.include_role:
+            name: wave3_node_upgrade
+          vars:
+            wave3_node_upgrade_approved: true
+            wave3_node_mode: "{{ 'worker' if firmware_worker | bool else 'control-plane' }}"
+            wave3_node_allowed_targets:
+              - "{{ inventory_hostname }}"
+            wave3_node_require_all_workers_target: "{{ not (firmware_worker | bool) }}"
+            wave3_node_firmware_bootstrap: true
+
+    - name: Stage or prepare one firmware operation
+      when:
+        - firmware_action in ['stage', 'prepare-bios']
+        - firmware_apply | bool
+      block:
+        - name: Require live cluster safety
+          ansible.builtin.include_tasks: tasks/firmware-cluster-gate.yml
+
+        - name: Require fresh verified checkpoint before control-plane firmware maintenance
+          ansible.builtin.raw: |
+            set -eu
+            marker=/var/lib/homelab-backups/wave3-control-plane/latest-checkpoint.env
+            test -s "$marker"
+            age=$(( $(date +%s) - $(stat -c %Y "$marker") ))
+            test "$age" -ge 0
+            test "$age" -le 7200
+            snapshot="$(sed -n 's/^ETCD_SNAPSHOT=//p' "$marker")"
+            backup="$(sed -n 's/^SYSTEMBACKUP=//p' "$marker")"
+            test -n "$snapshot"
+            test -n "$backup"
+            test -s "$snapshot"
+            sha256sum -c "$snapshot.sha256"
+            test "$(kubectl --kubeconfig=/etc/kubernetes/admin.conf -n longhorn-system get systembackups.longhorn.io "$backup" -o jsonpath='{.status.state}')" = Ready
+            test "$(kubectl --kubeconfig=/etc/kubernetes/admin.conf -n longhorn-system get systembackups.longhorn.io "$backup" -o jsonpath='{.spec.volumeBackupPolicy}')" = always
+          changed_when: false
+          when: not (firmware_worker | bool)
+
+        - name: Ensure worker is not already cordoned or hosting Vault or Semaphore
+          ansible.builtin.raw: |
+            set -eu
+            k() { kubectl --kubeconfig=/etc/kubernetes/admin.conf "$@"; }
+            test "$(k get node {{ inventory_hostname | quote }} -o jsonpath='{.spec.unschedulable}')" != true
+            for namespace in vault semaphoreui; do
+              pods="$(k -n "$namespace" get pods --field-selector spec.nodeName={{ inventory_hostname | quote }} -o json)"
+              printf '%s' "$pods" | jq -e '.items | length == 0' >/dev/null
+            done
+          delegate_to: k8s-master01
+          changed_when: false
+          when: firmware_worker | bool
+
+        - name: Reserve exclusive maintenance marker before worker evacuation
+          ansible.builtin.include_tasks: tasks/firmware-collect.yml
+          vars:
+            firmware_request: "{{ firmware_selection | combine({'action': 'prepare'}) }}"
+
+        - name: Require matching exclusive firmware marker
+          ansible.builtin.assert:
+            that:
+              - firmware_report.outcome | default('error') == 'ok'
+              - firmware_report.marker.state == 'prepared'
+            fail_msg: "{{ firmware_report.error | default('No matching maintenance marker') }}"
+
+        - name: Cordon and drain worker using standard eviction
+          ansible.builtin.raw: |
+            set -eu
+            k() { kubectl --kubeconfig=/etc/kubernetes/admin.conf "$@"; }
+            k cordon {{ inventory_hostname | quote }}
+            k drain {{ inventory_hostname | quote }} --ignore-daemonsets --delete-emptydir-data --timeout=6m
+          delegate_to: k8s-master01
+          changed_when: true
+          when: firmware_worker | bool
+
+        - name: Wait for Longhorn redundancy to recover after worker drain
+          ansible.builtin.raw: |
+            set -eu
+            for attempt in $(seq 1 120); do
+              volumes="$(kubectl --kubeconfig=/etc/kubernetes/admin.conf -n longhorn-system get volumes.longhorn.io -o json)"
+              if printf '%s' "$volumes" | jq -e 'all(.items[]; .status.robustness == "healthy")' >/dev/null; then
+                exit 0
+              fi
+              sleep 10
+            done
+            echo 'Longhorn health gate failed; worker remains cordoned' >&2
+            exit 1
+          delegate_to: k8s-master01
+          changed_when: false
+          when: firmware_worker | bool
+
+        - name: Require cluster safety again immediately before firmware operation
+          ansible.builtin.include_tasks: tasks/firmware-cluster-gate.yml
+
+        - name: Install only the reviewed LVFS CAB with matching SHA-256
+          ansible.builtin.include_tasks: tasks/firmware-collect.yml
+          vars:
+            firmware_request: "{{ firmware_selection | combine({'action': 'stage'}) }}"
+          when: firmware_action == 'stage'
+
+        - name: Require successful staging
+          ansible.builtin.assert:
+            that:
+              - firmware_report.outcome | default('error') == 'ok'
+              - firmware_report.marker.state == 'awaiting_reboot'
+            fail_msg: "{{ firmware_report.error | default('Firmware not verified staged; inspect marker and do not retry') }}"
+          when: firmware_action == 'stage'
+
+        - name: Mark manual BIOS procedure ready only after cluster gates
+          ansible.builtin.include_tasks: tasks/firmware-collect.yml
+          vars:
+            firmware_request:
+              action: manual-ready
+          when: firmware_action == 'prepare-bios'
+
+        - name: Require manual readiness marker
+          ansible.builtin.assert:
+            that:
+              - firmware_report.outcome | default('error') == 'ok'
+              - firmware_report.marker.state == 'manual_ready'
+            fail_msg: "{{ firmware_report.error | default('Manual firmware preparation failed') }}"
+          when: firmware_action == 'prepare-bios'
+
+        - name: Report supervised maintenance handoff
+          ansible.builtin.debug:
+            msg:
+              - "Firmware marker={{ firmware_report.marker }}"
+              - "{{ 'Use HP F10/local media to install the approved U21 BIOS target.' if firmware_action == 'prepare-bios' else 'Firmware submitted successfully; complete with supervised reboot/power cycle as instructed by vendor.' }}"
+              - "Worker remains cordoned; never force restart during flash. Run 101 verify after boot and independent console checks."
+
+    - name: Finalize verified firmware update and return node to service
+      when:
+        - firmware_action == 'verify'
+        - firmware_apply | bool
+      block:
+        - name: Require live cluster and storage health after firmware read-back
+          ansible.builtin.include_tasks: tasks/firmware-cluster-gate.yml
+        - name: Require node services healthy
+          ansible.builtin.raw: |
+            set -eu
+            systemctl is-active --quiet sshd
+            systemctl is-active --quiet kubelet
+            systemctl is-active --quiet containerd
+          changed_when: false
+        - name: Return verified worker to scheduling
+          ansible.builtin.raw: kubectl --kubeconfig=/etc/kubernetes/admin.conf uncordon {{ inventory_hostname | quote }}
+          delegate_to: k8s-master01
+          when: firmware_worker | bool
+          changed_when: true
+        - name: Require healthy cluster after returning node to service
+          ansible.builtin.include_tasks: tasks/firmware-cluster-gate.yml
+        - name: Clear marker only after verified firmware and cluster checks
+          ansible.builtin.include_tasks: tasks/firmware-collect.yml
+          vars:
+            firmware_request:
+              action: complete
+        - name: Require completion marker cleared
+          ansible.builtin.assert:
+            that:
+              - firmware_report.outcome | default('error') == 'ok'
+            fail_msg: "{{ firmware_report.error | default('Completion not verified') }}"
+        - name: Report completion
+          ansible.builtin.debug:
+            msg: "Firmware verified; run inventory 100, vPro inventory 98 and final readiness 50."

@@ -72,7 +72,9 @@ For a hostname migration, test both old and new names with the existing internal
 
 ## Rollback
 
-During the compatibility period, rollback is limited to restoring clients to the old hostname and removing the new alias and its DNS or tunnel entry. Revert the Git change so route, client, and documentation changes return together. If a later folder-only refactor fails, revert the path and `kustomization.yaml` references while preserving the same Flux Kustomization and resource identities.
+The current configuration has no legacy hostname routes or compatibility period. Do not switch clients back to an old hostname assuming it still works. Before any hostname rollback, prepare and review a plan that accounts for current clients, DNS and tunnel publication, Kong routes, TLS, authentication and other existing security policies. Verify the restored path and client behavior before retiring the current hostnames. The required changes and their ordering depend on the actual deployment; they have not been rehearsed here.
+
+If a later folder-only refactor fails, revert the path and `kustomization.yaml` references while preserving the same Flux Kustomization and resource identities.
 
 ## References
 

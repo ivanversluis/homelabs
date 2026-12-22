@@ -1,0 +1,25 @@
+---
+# Controller-only validation; raw JSON might accidentally contain a password.
+# The filter returns only allowed, normalized network fields or a fixed error.
+- name: Resolve and validate the fleet AMT profile
+  ansible.builtin.set_fact:
+    vpro_profiles: >-
+      {{ vpro_amt_config | default({}) | vpro_resolve_profiles(
+           lookup('ansible.builtin.env', 'VPRO_AMT_CONFIG_JSON'),
+           groups['k8s_homelab'],
+           groups['k8s_homelab'] | map('extract', hostvars, 'ansible_host') | list,
+           ansible_play_hosts_all,
+           lookup('ansible.builtin.env', 'VPRO_AMT_IP'),
+           lookup('ansible.builtin.env', 'VPRO_AMT_GATEWAY'),
+           lookup('ansible.builtin.env', 'VPRO_AMT_DNS')) }}
+  no_log: true
+
+- name: Require valid non-secret AMT settings
+  ansible.builtin.assert:
+    that:
+      - vpro_profiles.error is not defined
+    fail_msg: "{{ vpro_profiles.error | default('Invalid AMT profile') }}"
+
+- name: Select this node's AMT profile
+  ansible.builtin.set_fact:
+    vpro_profile: "{{ vpro_profiles.nodes.get(inventory_hostname, {}) }}"

@@ -143,10 +143,18 @@ spec:
         enabled: true
         path: "/v1/sys/health?standbyok=true&perfstandbyok=true"
       # Keep sealed pods alive for manual unseal (do not restart-loop them).
+      # Issue #356: 60s remains the unproven baseline; the pinned chart does
+      # not render a server startupProbe. Derive/test a bounded initial delay
+      # in rehearsal/probe-rehearsal.md before promoting a measured value.
       livenessProbe:
         enabled: true
         path: "/v1/sys/health?standbyok=true&sealedcode=204&uninitcode=204"
         initialDelaySeconds: 60
+        # Explicit chart 0.34.1 defaults, kept unchanged during the delay trial.
+        periodSeconds: 5
+        timeoutSeconds: 3
+        failureThreshold: 2
+        successThreshold: 1
     ui:
       enabled: true
       serviceType: ClusterIP

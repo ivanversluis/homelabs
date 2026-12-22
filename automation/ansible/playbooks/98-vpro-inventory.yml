@@ -1,0 +1,176 @@
+---
+# Read-only inspection; no tool installation, firmware changes, or package operations.
+- name: Homelab Intel vPro inventory
+  hosts: k8s_homelab
+  gather_facts: false
+  ignore_unreachable: true
+  vars:
+    vpro_password_env: "VPRO_AMT_PASSWORD_{{ inventory_hostname | upper | replace('-', '_') }}"
+    vpro_helper: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../scripts/vpro.py') }}"
+    # Base64 is transport encoding, not secrecy. Keep actual passwords out of
+    # shell/argv; authenticated requests enter only via command module stdin.
+    vpro_loader: >-
+      import base64,io,sys;
+      sys.stdin=io.StringIO(base64.b64decode(sys.stdin.read()).decode("utf-8"));
+      exec(compile(base64.b64decode("{{ vpro_helper | b64encode }}"),"vpro.py","exec"))
+
+  tasks:
+    - name: Load non-secret AMT profiles
+      ansible.builtin.include_tasks: tasks/vpro-profiles.yml
+
+    - name: Discover existing Python
+      ansible.builtin.include_tasks: tasks/vpro-python.yml
+
+    - name: Collect password-free hardware and AMT baseline via raw SSH
+      ansible.builtin.raw: >-
+        printf '%s\n' {{ {'action': 'inventory'} | to_json | b64encode | quote }} |
+        {{ vpro_interpreter | quote }} -c {{ vpro_loader | quote }}
+      register: vpro_inventory_result
+      when:
+        - not (vpro_python.unreachable | default(false))
+        - (vpro_python.rc | default(1)) == 0
+        - vpro_interpreter | length > 0
+      no_log: true
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Record safe baseline transport diagnostics
+      ansible.builtin.set_fact:
+        vpro_transport: >-
+          {{ 'Python probe failed (rc=' ~ (vpro_python.rc | default('unknown') | string) ~ ')'
+             if vpro_interpreter | length == 0 else
+             'Raw collector rc=' ~ (vpro_inventory_result.rc | default('unavailable') | string) ~
+             ', stdout chars=' ~ (vpro_inventory_result.stdout | default('') | length | string) ~
+             ', stderr chars=' ~ (vpro_inventory_result.stderr | default('') | length | string) }}
+        vpro_frames: >-
+          {{ vpro_inventory_result.stdout | default('') |
+             regex_findall('(?m)^VPRO_RESULT_JSON:(.+)\r?$') }}
+      no_log: true
+
+    - name: Initialize explicit collection outcome
+      ansible.builtin.set_fact:
+        vpro_report:
+          outcome: error
+          error: "No valid baseline response. {{ vpro_transport }}"
+        vpro_auth_status: not requested
+
+    - name: Decode sanitized baseline response
+      when:
+        - (vpro_inventory_result.rc | default(1)) == 0
+        - vpro_frames | length == 1
+      block:
+        - name: Decode framed JSON
+          ansible.builtin.set_fact:
+            vpro_report: "{{ vpro_frames[0] | from_json }}"
+          no_log: true
+      rescue:
+        - name: Record invalid baseline JSON
+          ansible.builtin.set_fact:
+            vpro_report:
+              outcome: error
+              error: "Baseline response contained invalid JSON. {{ vpro_transport }}"
+
+    - name: Record whether authenticated enrichment was requested
+      ansible.builtin.set_fact:
+        vpro_auth_requested: "{{ lookup('ansible.builtin.env', vpro_password_env) | length > 0 }}"
+      no_log: true
+
+    - name: Explain why authenticated enrichment is unavailable
+      ansible.builtin.set_fact:
+        vpro_auth_status: requested, but pinned RPC or valid baseline unavailable
+      when:
+        - vpro_auth_requested | bool
+        - vpro_report.outcome | default('error') != 'inventory' or (vpro_report.inventory | default({})).rpc | default('') != '3.1.4'
+
+    - name: Enrich baseline with authenticated local AMT checks
+      when:
+        - vpro_auth_requested | bool
+        - vpro_report.outcome | default('error') == 'inventory'
+        - (vpro_report.inventory | default({})).rpc | default('') == '3.1.4'
+      block:
+        - name: Collect authenticated inventory using protected stdin
+          ansible.builtin.command:
+            argv:
+              - "{{ vpro_interpreter }}"
+              - -c
+              - "{{ vpro_loader }}"
+            stdin: "{{ {'action': 'inventory', 'password': lookup('ansible.builtin.env', vpro_password_env)} | to_json | b64encode }}"
+            expand_argument_vars: false
+          vars:
+            ansible_python_interpreter: "{{ vpro_interpreter }}"
+          register: vpro_authenticated_result
+          changed_when: false
+          failed_when: false
+          no_log: true
+          check_mode: false
+
+        - name: Locate authenticated response frame
+          ansible.builtin.set_fact:
+            vpro_auth_frames: >-
+              {{ vpro_authenticated_result.stdout | default('') |
+                 regex_findall('(?m)^VPRO_RESULT_JSON:(.+)\r?$') }}
+          no_log: true
+
+        - name: Verify authenticated response before replacing baseline
+          ansible.builtin.assert:
+            that:
+              - (vpro_authenticated_result.rc | default(1)) == 0
+              - vpro_auth_frames | length == 1
+          no_log: true
+
+        - name: Decode authenticated response
+          ansible.builtin.set_fact:
+            vpro_auth_report: "{{ vpro_auth_frames[0] | from_json }}"
+          no_log: true
+
+        - name: Require valid authenticated inventory
+          ansible.builtin.assert:
+            that:
+              - vpro_auth_report.outcome | default('error') == 'inventory'
+          no_log: true
+
+        - name: Retain the authenticated report
+          ansible.builtin.set_fact:
+            vpro_report: "{{ vpro_auth_report }}"
+            vpro_auth_status: response received (see WSMAN health)
+          no_log: true
+      rescue:
+        - name: Preserve baseline and show sanitized enrichment warning
+          ansible.builtin.set_fact:
+            vpro_auth_status: >-
+              Authenticated collector did not return valid inventory
+              (rc={{ (vpro_authenticated_result | default({})).rc | default('unavailable') }}).
+              Password-free baseline retained.
+
+    - name: Render consolidated vPro inventory on the controller
+      ansible.builtin.copy:
+        content: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/vpro-inventory.md.j2') ~ '\n' }}"
+        dest: "{{ lookup('ansible.builtin.env', 'VPRO_INVENTORY_REPORT_FILE') }}"
+        mode: '0600'
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_connection: local
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
+        ansible_become: false
+      run_once: true
+      changed_when: false
+      check_mode: false
+      diff: false
+      when: lookup('ansible.builtin.env', 'VPRO_INVENTORY_REPORT_FILE') | length > 0
+
+    - name: Print consolidated vPro inventory (direct Ansible fallback)
+      ansible.builtin.debug:
+        msg: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/vpro-inventory.md.j2').splitlines() }}"
+      run_once: true
+      when: lookup('ansible.builtin.env', 'VPRO_INVENTORY_REPORT_FILE') | length == 0
+
+    - name: Require a valid baseline for reachable nodes
+      ansible.builtin.assert:
+        that:
+          - vpro_report.outcome | default('error') == 'inventory'
+        fail_msg: "{{ vpro_report.error | default('Inventory did not return a valid result') }}"
+      when:
+        - not (vpro_python.unreachable | default(false))
+        - not (vpro_inventory_result.unreachable | default(false))

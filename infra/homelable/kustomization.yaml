@@ -1,15 +1,19 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - namespace.yaml
-  - pvc.yaml
-  - externalsecret.yaml
-  - backend.yaml
-  - frontend.yaml
-  - ingress.yaml
-  - networkpolicy.yaml
+  - homelable-namespace.yaml
+  - homelable-netpol.yaml
+  - homelable-pvc.yaml
+  - homelable-externalsecret.yaml
+  - homelable-backend-deployment.yaml
+  - homelable-backend-service.yaml
+  - homelable-frontend-deployment.yaml
+  - homelable-frontend-service.yaml
+  - homelable-kong-plugin.yaml
+  - homelable-ingress.yaml
 configMapGenerator:
   - name: homelable-nginx
     namespace: homelable
     files:
-      - nginx.conf
+      # Preserve the mounted filename and ConfigMap hash while naming the source consistently.
+      - nginx.conf=homelable-nginx.conf

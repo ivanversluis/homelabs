@@ -46,6 +46,7 @@ spec:
         - auth.${DOMAIN}
         - homepage.${DOMAIN}
         - homebox.${DOMAIN}
+        - vault.${DOMAIN}
       secretName: kong-tls-wildcard
   rules:
     - host: llm-gw.${DOMAIN}

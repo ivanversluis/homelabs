@@ -1,0 +1,42 @@
+name: Vault Raft Probe Rehearsal Validation
+
+on:
+  pull_request:
+    paths:
+      - "infra/vault/candidates/raft-ha/helmrelease.yaml"
+      - "scripts/lifecycle/vault-raft-probe-rehearsal.py"
+      - "scripts/lifecycle/tests/test-vault-raft-probe-rehearsal.py"
+      - ".github/workflows/vault-raft-probe-rehearsal.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Prepare pinned YAML dependency
+        run: |
+          python3 -m venv "$RUNNER_TEMP/vault-probe-venv"
+          "$RUNNER_TEMP/vault-probe-venv/bin/python" -m pip install PyYAML==6.0.3
+          echo "$RUNNER_TEMP/vault-probe-venv/bin" >> "$GITHUB_PATH"
+      - name: Test timing and render guards
+        run: python3 scripts/lifecycle/tests/test-vault-raft-probe-rehearsal.py
+      - name: Render pinned chart using synthetic timing fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          # Fabricated values exercise the render guard only; not runtime evidence.
+          cat > "$work/sample.json" <<'JSON'
+          {"case":"follower-restart","container_to_health_seconds":72.1,"container_to_ready_seconds":100,"max_liveness_response_seconds":0.4,"sealed_liveness_http":204,"sealed_readiness_http":503,"sealed_samples":3,"unexpected_restarts":0,"post_start_failures":0}
+          JSON
+          helm pull vault --repo https://helm.releases.hashicorp.com --version 0.34.1 --destination "$work"
+          python3 scripts/lifecycle/vault-raft-probe-rehearsal.py prepare --trial \
+            --sample "$work/sample.json" --chart "$work/vault-0.34.1.tgz" \
+            --margin-seconds 30 --max-grace-seconds 180 --output "$work/trial"
+          test -f "$work/trial/RENDER-VALIDATED"

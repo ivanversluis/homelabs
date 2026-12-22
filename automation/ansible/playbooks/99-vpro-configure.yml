@@ -1,0 +1,113 @@
+---
+# Apply post-MEBx configuration to a single physically provisioned ACM node.
+# Default is plan-only; no remote activation/unprovision, reboot or package upgrade.
+- name: Homelab Intel vPro ACM configuration
+  hosts: k8s_homelab
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    vpro_password_env: "VPRO_AMT_PASSWORD_{{ inventory_hostname | upper | replace('-', '_') }}"
+    vpro_apply: "{{ (lookup('ansible.builtin.env', 'VPRO_APPLY') == 'yes') and not ansible_check_mode }}"
+    vpro_helper: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../scripts/vpro.py') }}"
+    vpro_loader: >-
+      import base64,io,sys;
+      sys.stdin=io.StringIO(base64.b64decode(sys.stdin.read()).decode("utf-8"));
+      exec(compile(base64.b64decode("{{ vpro_helper | b64encode }}"),"vpro.py","exec"))
+
+  tasks:
+    - name: Require an explicit single-node limit
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - ansible_limit is defined
+          - ansible_limit == inventory_hostname
+        fail_msg: Specify --limit k8s-worker01 (or one other explicit inventory hostname).
+
+    - name: Load non-secret AMT profiles
+      ansible.builtin.include_tasks: tasks/vpro-profiles.yml
+
+    - name: Require an explicitly configured target AMT address
+      ansible.builtin.assert:
+        that:
+          - vpro_profile.amt_ip is defined
+        fail_msg: No desired AMT IPv4 for this node; configure the Git or Semaphore fleet profile first.
+
+    - name: Show selected network profile and approvals
+      ansible.builtin.debug:
+        msg:
+          source: "{{ vpro_profiles.source }}"
+          node: "{{ inventory_hostname }}"
+          desired: "{{ vpro_profile }}"
+          apply: "{{ vpro_apply | bool }}"
+          network_apply: "{{ lookup('ansible.builtin.env', 'VPRO_NETWORK_APPLY') == 'yes' and vpro_apply | bool }}"
+
+    - name: Discover existing Python
+      ansible.builtin.include_tasks: tasks/vpro-python.yml
+
+    - name: Require a functional Python interpreter
+      ansible.builtin.assert:
+        that:
+          - (vpro_python.rc | default(1)) == 0
+          - vpro_interpreter | length > 0
+        fail_msg: "No working existing Python interpreter found; inspect system and control-tower Python."
+
+    - name: Reconcile ACM firmware and local serial console (or report plan)
+      ansible.builtin.command:
+        argv:
+          - "{{ vpro_interpreter }}"
+          - -c
+          - "{{ vpro_loader }}"
+        stdin: >-
+          {{ {
+            'action': 'configure',
+            'apply': vpro_apply | bool,
+            'network_apply': lookup('ansible.builtin.env', 'VPRO_NETWORK_APPLY') == 'yes',
+            'password': lookup('ansible.builtin.env', vpro_password_env),
+            'amt_ip': vpro_profile.amt_ip,
+            'dns': vpro_profile.dns,
+            'gateway': vpro_profile.gateway,
+            'os_ips': groups['k8s_homelab'] | map('extract', hostvars, 'ansible_host') | list
+          } | to_json | b64encode }}
+        expand_argument_vars: false
+      vars:
+        ansible_python_interpreter: "{{ vpro_interpreter }}"
+      register: vpro_config_result
+      no_log: true
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Locate sanitized configuration response
+      ansible.builtin.set_fact:
+        vpro_frames: >-
+          {{ vpro_config_result.stdout | default('') |
+             regex_findall('(?m)^VPRO_RESULT_JSON:(.+)\r?$') }}
+      no_log: true
+
+    - name: Require a valid configuration response frame
+      ansible.builtin.assert:
+        that:
+          - (vpro_config_result.rc | default(1)) == 0
+          - vpro_frames | length == 1
+        fail_msg: >-
+          Configuration collector failed (rc={{ vpro_config_result.rc | default('unavailable') }},
+          stdout chars={{ vpro_config_result.stdout | default('') | length }},
+          stderr chars={{ vpro_config_result.stderr | default('') | length }}).
+          No result is verified; inspect inventory before retrying.
+
+    - name: Decode sanitized result
+      ansible.builtin.set_fact:
+        vpro_report: "{{ vpro_frames[0] | from_json }}"
+      no_log: true
+
+    - name: Show plan, actions, and local read-back
+      ansible.builtin.debug:
+        msg: "{{ vpro_report }}"
+      changed_when: (vpro_report.changed | length) > 0
+
+    - name: Require successful local verification after apply
+      ansible.builtin.assert:
+        that:
+          - vpro_report.outcome != 'error'
+          - not (vpro_apply | bool) or vpro_report.outcome == 'locally_configured_external_test_required'
+        fail_msg: "{{ vpro_report.error | default('Manual MEBx ACM provisioning is required; no firmware activation was attempted.') }}"

@@ -5,3 +5,4 @@ resources:
   - vault-netpol.yaml
   - helmrepository.yaml
   - helmrelease.yaml
+  - vault-kong-netpol.yaml

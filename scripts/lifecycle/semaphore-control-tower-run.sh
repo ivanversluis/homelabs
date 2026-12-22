@@ -46,7 +46,7 @@ CONTROL_TOWER_LIMIT="$(trim "$CONTROL_TOWER_LIMIT")"
 
 if [[ -z "$SSH_CERT_TTL" ]]; then
   case "$CONTROL_TOWER_PLAYBOOK" in
-    playbooks/66-wave3-recovery-checkpoint.yml|playbooks/67-wave3-control-plane-upgrade.yml|playbooks/68-wave3-worker-upgrade-canary.yml|playbooks/69-wave3-worker-upgrade.yml|playbooks/70-wave3-control-plane-host-upgrade.yml|playbooks/96-containerd-image-prune.yml)
+    playbooks/66-wave3-recovery-checkpoint.yml|playbooks/67-wave3-control-plane-upgrade.yml|playbooks/68-wave3-worker-upgrade-canary.yml|playbooks/69-wave3-worker-upgrade.yml|playbooks/70-wave3-control-plane-host-upgrade.yml|playbooks/96-containerd-image-prune.yml|playbooks/101-firmware-upgrade.yml)
       SSH_CERT_TTL="60m"
       ;;
     *)
@@ -78,6 +78,14 @@ case "$CONTROL_TOWER_PLAYBOOK" in
     fail "bootstrap-only playbook '$CONTROL_TOWER_PLAYBOOK' is not allowed through the Semaphore operational runner; use scripts/lifecycle/bootstrap-control-tower.sh from the trusted WSL/admin route"
     ;;
 esac
+
+# vPro reconciliation and firmware lifecycle are deliberately single-node only.
+if [[ "$CONTROL_TOWER_PLAYBOOK" == "playbooks/99-vpro-configure.yml" || "$CONTROL_TOWER_PLAYBOOK" == "playbooks/101-firmware-upgrade.yml" ]]; then
+  case "${CONTROL_TOWER_LIMIT:-}" in
+    k8s-master01|k8s-worker01|k8s-worker02|k8s-worker03) ;;
+    *) fail "vPro configuration and firmware maintenance require an explicit single-node limit" ;;
+  esac
+fi
 
 require_cmd ansible-playbook
 require_cmd curl
@@ -220,6 +228,10 @@ for entry in "${TARGET_NODES[@]}"; do
       "$SSH_PRINCIPAL@$ip" true >/dev/null 2>"$SSH_PROBE_LOG" || true
     grep -E 'Offering public key|Server accepts key|Authentications that can continue|sign_and_send_pubkey|Permission denied|certificate|CertificateFile|identity file' "$SSH_PROBE_LOG" \
       | tail -n 30 | sed 's/^/[control-tower] ssh-debug: /' >&2 || true
+    if [[ "$CONTROL_TOWER_PLAYBOOK" == "playbooks/98-vpro-inventory.yml" || "$CONTROL_TOWER_PLAYBOOK" == "playbooks/100-firmware-inventory.yml" ]]; then
+      log "Read-only hardware inventory: $host is not accessible; report will mark it unavailable. Strict host-key checking remains enabled."
+      continue
+    fi
     fail "Vault certificate was issued but worker SSH authentication rejected it for $SSH_PRINCIPAL@$ip. Check the node TrustedUserCAKeys/AuthorizedPrincipalsFile/account state before changing Ansible"
   fi
 done
@@ -239,5 +251,11 @@ ANSIBLE_ARGS=(
 log "Running automation/ansible/$CONTROL_TOWER_PLAYBOOK as $SSH_PRINCIPAL"
 [[ -z "$CONTROL_TOWER_LIMIT" ]] || log "Ansible limit: $CONTROL_TOWER_LIMIT"
 cd "$ANSIBLE_DIR"
-ansible-playbook "${ANSIBLE_ARGS[@]}"
+if [[ "$CONTROL_TOWER_PLAYBOOK" == "playbooks/98-vpro-inventory.yml" ]]; then
+  bash "$SCRIPT_DIR/run-vpro-inventory-report.sh" "$WORKDIR/vpro-inventory.txt" "${ANSIBLE_ARGS[@]}"
+elif [[ "$CONTROL_TOWER_PLAYBOOK" == "playbooks/100-firmware-inventory.yml" ]]; then
+  bash "$SCRIPT_DIR/run-firmware-inventory-report.sh" "$WORKDIR/firmware-inventory.txt" "${ANSIBLE_ARGS[@]}"
+else
+  ansible-playbook "${ANSIBLE_ARGS[@]}"
+fi
 log "Playbook completed successfully; ephemeral credentials will now be revoked and deleted"

@@ -149,17 +149,3 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 256Mi
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: homelable-backend
-  namespace: homelable
-spec:
-  type: ClusterIP
-  selector:
-    app: homelable-backend
-  ports:
-    - name: http
-      port: 8000
-      targetPort: http

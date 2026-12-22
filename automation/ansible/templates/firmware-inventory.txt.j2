@@ -1,0 +1,99 @@
+{% set nodes = ansible_play_hosts_all | sort %}
+==============================================================================
+HOMELAB FIRMWARE INVENTORY
+==============================================================================
+HP Elite Mini 800 G9 / U21 reviewed security minimums (2026-12-21):
+  BIOS 02.24.01 (SP175455, HPSBHF04173, CVE-2026-97631)
+  Intel AMT 16.1.42 (SP174207 includes ME 16.1.42.2872, HPSBHF04147)
+  Nuvoton TPM 7.2.5.1 (SP174106, HPSBHF04164; verify TPM vendor)
+  LVFS absence is NOT proof that vendor firmware is current.
+------------------------------------------------------------------------------
+{{ '%-21s %-25s %-20s %-23s' | format('NODE', 'BIOS', 'AMT', 'BIOS BASELINE') }}
+{% for node in nodes %}
+{% set h = hostvars[node] %}
+{% set r = h.firmware_report | default({}) %}
+{% set i = r.inventory | default({}) %}
+{% set offline = (h.firmware_python | default({})).unreachable | default(false) or (h.firmware_raw | default({})).unreachable | default(false) %}
+{{ '%-21s %-25s %-20s %-23s' | format(node, i.bios | default('-'), (i.amt | default({})).version | default('-', true), 'SSH UNAVAILABLE' if offline else i.bios_compliance | default('COLLECTION FAILED')) }}
+{% endfor %}
+
+{% for node in nodes %}
+{% set h = hostvars[node] %}
+{% set r = h.firmware_report | default({}) %}
+{% set i = r.inventory | default({}) %}
+{{ node }}
+------------------------------------------------------------------------------
+{% if (h.firmware_python | default({})).unreachable | default(false) or (h.firmware_raw | default({})).unreachable | default(false) %}
+  SSH unavailable; no compliance conclusion.
+{% elif r.outcome | default('error') != 'ok' %}
+  UNKNOWN: {{ r.error | default('No valid collector response') }}
+{% else %}
+  Model:              {{ i.model }}
+  BIOS:               {{ i.bios }} ({{ i.bios_date }}) [{{ i.bios_compliance }}]
+  Kernel:             {{ i.kernel }}
+  CPU microcode:      {{ i.microcode | default('unknown', true) }}
+  UEFI / Secure Boot: {{ i.uefi }} / {{ i.secure_boot }}
+  Setup Mode:         {{ i.setup_mode }}
+  AMT / build:        {{ i.amt.version | default('unknown', true) }} / {{ i.amt.build | default('-', true) }} [{{ i.amt.status }}]
+{% for m in i.mei %}
+  MEI {{ m.device }}:         {{ m.firmware | default('unknown', true) }}
+{% endfor %}
+  TPM:                {{ i.tpm.present }} / generation {{ i.tpm.generation | default('unknown', true) }}
+  TPM manufacturer:   {{ i.tpm.manufacturer | default('unknown', true) }} {{ i.tpm.vendor }}
+  TPM firmware words: {{ i.tpm.firmware_words | join(' / ') | default('unknown', true) }}
+  Missing tools:      {{ i.missing_tools | join(', ') | default('none', true) }}
+  Maintenance marker: {{ 'PENDING — verify/recover' if r.maintenance_pending else 'none' }}
+
+  ARCH PACKAGES (candidate from LOCAL cache; not a refreshed repo)
+  {{ '%-32s %-24s %s' | format('PACKAGE', 'INSTALLED', 'CACHED CANDIDATE') }}
+{% for p in i.packages %}
+  {{ '%-32s %-24s %s' | format(p.name, p.installed, p.cached_candidate) }}
+{% endfor %}
+
+  NVMe CONTROLLERS
+{% for n in i.nvme %}
+  {{ n.device }}  {{ n.model }}  FW={{ n.firmware | default('unknown', true) }}
+    SMART: {% for k, v in n.smart.items() %}{{ k }}={{ v }} {% else %}unavailable{% endfor %}
+
+{% else %}
+  No NVMe controllers enumerated.
+{% endfor %}
+  SATA/SCSI STORAGE
+{% for d in i.scsi %}
+  {{ d.device }}  {{ d.vendor }} {{ d.model }}  FW={{ d.rev | default('unknown', true) }}
+{% else %}
+  No SATA/SCSI block devices enumerated.
+{% endfor %}
+  NETWORK FIRMWARE
+{% for n in i.ethernet %}
+  {{ n.name }}  PCI={{ n.pci }}  driver={{ n.driver | default('unknown', true) }}  FW={{ n.firmware | default('unknown', true) }}
+{% else %}
+  No physical interfaces enumerated.
+{% endfor %}
+  UEFI ESRT (raw encoded versions; status 0 normally success)
+{% for e in i.esrt %}
+  type={{ e.fw_type }} version={{ e.fw_version }} last_attempt={{ e.last_attempt_version }} status={{ e.last_attempt_status }}
+{% else %}
+  No ESRT entries enumerated.
+{% endfor %}
+  LVFS: {{ i.fwupd.status }}
+{% for d in i.fwupd.devices %}
+  {{ d.name }} ({{ d.vendor }})  current={{ d.version | default('unknown', true) }}
+    DeviceId: {{ d.id }}  flags={{ d.flags | join(',') }}
+{% endfor %}
+{% for d in i.fwupd.updates %}
+{% for rel in d.releases %}
+  UPDATE: {{ d.name }} {{ d.version }} -> {{ rel.version }} [{{ rel.urgency | default('unknown', true) }}; remote={{ rel.remote }}]
+    DeviceId: {{ d.id }}
+    SHA256: {{ rel.sha256 | join(', ') | default('not available; manual review required', true) }}
+    Issues: {{ rel.issues | join(', ') | default('-', true) }}
+{% endfor %}
+{% endfor %}
+{% endif %}
+
+{% endfor %}
+==============================================================================
+No firmware flashed, no packages installed, no nodes rebooted. LVFS metadata
+refresh is the only persistent discovery-side change; stale/missing tools and
+unsupported OEM devices are explicitly unknown. Use playbook 101 plan first.
+==============================================================================

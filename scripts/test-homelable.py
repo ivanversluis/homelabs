@@ -26,9 +26,33 @@ def named(path, kind, name):
 base = "infra/homelable/"
 kust = read(base + "kustomization.yaml")
 objects = [d for path in kust["resources"] for d in documents(base + path)]
+# Homelable follows the repository's component-prefixed manifest convention.
+expected_resources = {
+    "homelable-namespace.yaml": "Namespace",
+    "homelable-netpol.yaml": "NetworkPolicy",
+    "homelable-pvc.yaml": "PersistentVolumeClaim",
+    "homelable-externalsecret.yaml": "ExternalSecret",
+    "homelable-backend-deployment.yaml": "Deployment",
+    "homelable-backend-service.yaml": "Service",
+    "homelable-frontend-deployment.yaml": "Deployment",
+    "homelable-frontend-service.yaml": "Service",
+    "homelable-kong-plugin.yaml": "KongPlugin",
+    "homelable-ingress.yaml": "Ingress",
+}
+assert set(kust["resources"]) == set(expected_resources)
+assert set(p.name for p in BASE.glob("*.yaml")) == set(expected_resources) | {"kustomization.yaml"}
+assert all(p.name == "kustomization.yaml" or p.name.startswith("homelable-") or p.name == "homelable.md"
+           for p in BASE.iterdir() if p.is_file())
+for filename, kind in expected_resources.items():
+    docs = documents(base + filename)
+    assert docs and all(d["kind"] == kind for d in docs)
+    if kind != "NetworkPolicy":
+        assert len(docs) == 1
+assert kust["configMapGenerator"][0]["files"] == ["nginx.conf=homelable-nginx.conf"]
 for generator in kust["configMapGenerator"]:
-    for filename in generator["files"]:
-        assert (BASE / filename).is_file()
+    for entry in generator["files"]:
+        _, separator, filename = entry.partition("=")
+        assert (BASE / (filename if separator else entry)).is_file()
 assert len({(d["kind"], d["metadata"]["name"]) for d in objects}) == len(objects)
 assert not any("mcp" in d["metadata"]["name"] for d in objects)
 deploys = {d["metadata"]["name"]: d for d in objects if d["kind"] == "Deployment"}
@@ -60,11 +84,11 @@ assert env["OIDC_REDIRECT_URI"]["value"] == "https://homelable.${DOMAIN}/api/v1/
 for name in ("MCP_SERVICE_KEY", "LIVEVIEW_KEY", "DOCS_VIEW_KEY", "GIT_SYNC_REPO_URL"):
     assert env[name]["value"] == ""
 assert env["STATUS_CHECKER_ENABLED"]["value"] == "false"
-pvc = read(base + "pvc.yaml")
+pvc = read(base + "homelable-pvc.yaml")
 assert pvc["spec"]["storageClassName"] == "longhorn-worker"
-for document in (pvc, read(base + "namespace.yaml")):
+for document in (pvc, read(base + "homelable-namespace.yaml")):
     assert document["metadata"]["annotations"]["kustomize.toolkit.fluxcd.io/prune"] == "disabled"
-secret = read(base + "externalsecret.yaml")
+secret = read(base + "homelable-externalsecret.yaml")
 mappings = {d["secretKey"]: d["remoteRef"] for d in secret["spec"]["data"]}
 assert secret["spec"]["secretStoreRef"]["name"] == "vault-backend"
 assert mappings == {
@@ -76,7 +100,7 @@ assert mappings == {
 for name in mappings:
     assert env[name]["valueFrom"]["secretKeyRef"] == {"name": "homelable-secrets", "key": name}
 
-scan = named(base + "networkpolicy.yaml", "NetworkPolicy", "allow-device-lan-discovery")["spec"]
+scan = named(base + "homelable-netpol.yaml", "NetworkPolicy", "allow-device-lan-discovery")["spec"]
 assert scan["podSelector"]["matchLabels"] == {"app": "homelable-backend"}
 ranges = {peer["ipBlock"]["cidr"] for peer in scan["egress"][0]["to"]}
 assert ranges == set(json.loads(env["SCANNER_RANGES"]["value"]))
@@ -85,8 +109,8 @@ assert all(ipaddress.ip_network(cidr).prefixlen == 24 for cidr in ranges)
 for peer in scan["egress"][0]["to"]:
     assert not ipaddress.ip_network("172.16.20.0/24").overlaps(ipaddress.ip_network(peer["ipBlock"]["cidr"]))
 
-ingress = named(base + "ingress.yaml", "Ingress", "homelable")
-plugin = named(base + "ingress.yaml", "KongPlugin", "homelable-lan-only")
+ingress = named(base + "homelable-ingress.yaml", "Ingress", "homelable")
+plugin = named(base + "homelable-kong-plugin.yaml", "KongPlugin", "homelable-lan-only")
 assert ingress["metadata"]["annotations"]["konghq.com/plugins"] == plugin["metadata"]["name"]
 assert ingress["spec"]["rules"][0]["http"]["paths"][0]["backend"]["service"]["name"] == "homelable-frontend"
 assert plugin["plugin"] == "ip-restriction"
