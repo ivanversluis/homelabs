@@ -93,3 +93,9 @@ variable "sub_mode" {
   type        = string
   default     = "hashed_user_id"
 }
+
+variable "bind_groups_to_application" {
+  description = "Opt in to group-based application access (any listed group)."
+  type        = bool
+  default     = false
+}

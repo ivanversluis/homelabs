@@ -99,14 +99,19 @@ resource "terraform_data" "oauth2_provider_grant_types" {
 # ── Application ──────────────────────────────────────────────────────────────
 
 resource "authentik_application" "app" {
-  name              = var.app_name
-  slug              = var.app_slug
-  protocol_provider = authentik_provider_oauth2.provider.id
-  meta_launch_url   = var.launch_url
-  open_in_new_tab   = var.open_in_new_tab
+  name               = var.app_name
+  slug               = var.app_slug
+  protocol_provider  = authentik_provider_oauth2.provider.id
+  meta_launch_url    = var.launch_url
+  open_in_new_tab    = var.open_in_new_tab
+  policy_engine_mode = var.bind_groups_to_application ? "any" : null
 
   lifecycle {
     ignore_changes = [meta_icon]
+    precondition {
+      condition     = !var.bind_groups_to_application || length(var.groups) > 0
+      error_message = "Application group enforcement requires at least one group."
+    }
   }
 }
 
@@ -117,4 +122,12 @@ resource "authentik_application_entitlement" "entitlements" {
 
   name        = each.key
   application = authentik_application.app.uuid
+}
+
+# Opt-in only: existing applications retain their binding behavior.
+resource "authentik_policy_binding" "application_group" {
+  for_each = var.bind_groups_to_application ? authentik_group.groups : {}
+  target   = authentik_application.app.uuid
+  group    = each.value.id
+  order    = index(sort(keys(var.groups)), each.key)
 }

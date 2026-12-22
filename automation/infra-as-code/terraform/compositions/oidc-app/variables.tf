@@ -182,3 +182,9 @@ variable "access_token_validity" {
   type        = string
   default     = "hours=1"
 }
+
+variable "bind_groups_to_application" {
+  description = "Restrict the application to any of its declared Authentik groups."
+  type        = bool
+  default     = false
+}
