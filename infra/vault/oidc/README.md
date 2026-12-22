@@ -122,6 +122,38 @@ separate narrow change after canonical internal authentication is proven.
 Never revoke root until independent recovery and non-root workflows are
 accepted. End-to-end Vault server TLS is tracked separately in #465.
 
+## Optional privileged access and reconnects
+
+See [time-limited operator access](privileged-access.md) for a separate, opt-in
+entitlement-based role. It does not replace break-glass root recovery.
+
+Persist only shell context/functions in a private local startup file, never
+credentials. Use the actual, verified kubeconfig and context on the workstation:
+
+~~~bash
+mkdir -p "$HOME/.config/homelab"
+chmod 700 "$HOME/.config/homelab"
+read -r -p 'Verified kubeconfig path: ' LOCAL_KUBECONFIG
+read -r -p 'Verified context: ' LOCAL_CTX
+(
+  umask 077
+  printf 'export KUBECONFIG=%q\nexport CTX=%q\n' "$LOCAL_KUBECONFIG" "$LOCAL_CTX"
+  cat <<'EOF'
+kc() { kubectl --context "$CTX" "$@"; }
+vp() { kc -n vault "$@"; }
+kr() { kc -n vault-raft-rehearsal "$@"; }
+EOF
+) > "$HOME/.config/homelab/kube.sh"
+line='source "$HOME/.config/homelab/kube.sh"'
+grep -Fxq "$line" "$HOME/.bashrc" || printf '\n%s\n' "$line" >> "$HOME/.bashrc"
+source "$HOME/.config/homelab/kube.sh"
+vp get pods
+~~~
+
+Credential expiry is independent of shell reconnection. Renew the approved
+short-lived credential using the established procedure; do not extend its
+lifetime to work around an unrelated terminal timeout.
+
 ## Rollback
 
 Keep the independent root session and audited backup. On any failure stop
