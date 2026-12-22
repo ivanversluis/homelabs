@@ -12,7 +12,7 @@ fail() { echo "STOP: $*" >&2; exit 1; }
 
 # No credentials on argv, shell trace or disk. Existing CLI token helper must
 # already hold an authorized production operator token.
-v status -format=json | jq -e '.initialized and (.sealed == false) and .ha_mode == "active" and .storage_type == "raft"' >/dev/null
+v status -format=json | jq -e '.initialized and (.sealed == false) and .ha_enabled and .is_self == true and .storage_type == "raft"' >/dev/null
 v token lookup -format=json | jq -e '.data.policies | index("root") != null' >/dev/null
 ACCESSOR=$(v auth list -format=json | jq -er '."oidc/" | select(.type == "oidc") | .accessor')
 DOMAIN=$(kubectl --context "$CTX" -n flux-system get secret flux-domain-vars -o jsonpath='{.data.DOMAIN}' | base64 -d)
