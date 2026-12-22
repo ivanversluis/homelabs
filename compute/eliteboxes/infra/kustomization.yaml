@@ -7,3 +7,4 @@ resources:
   - argocd-kustomization.yaml
   - semaphoreui-kustomization.yaml
   - openclaw-kustomization.yaml
+  - vault-ingress-kustomization.yaml
