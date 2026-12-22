@@ -45,3 +45,7 @@ not infer a 24h RPO from a one-off snapshot.
 ## Operator safety
 
 Never initialize Vault just because its pod is unready. Distinguish `Sealed=true` from `Initialized=false`; do not delete the old PVC/PV or run `vault operator migrate` over initialized Raft data. Keep Shamir shares/tokens and Vault backup contents outside Git, tickets, chat and command arguments. The legacy `scripts/vault-post-deploy.sh` is a bootstrap script and must not be used for the Raft cutover or failover recovery.
+
+## Human authentication
+
+See the [OIDC and group RBAC operator runbook](oidc/README.md) for the Kong route, existing Authentik deployment and controlled Vault role configuration (#474).

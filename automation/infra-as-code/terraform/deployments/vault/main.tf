@@ -11,8 +11,13 @@ module "oidc" {
     "http://localhost:8250/oidc/callback",
   ]
 
-  groups       = {}
-  entitlements = {}
+  groups = {
+    "Vault Admins"  = "Vault KV administrators"
+    "Vault Readers" = "Vault KV readers"
+  }
+  entitlements               = {}
+  bind_groups_to_application = true
+  grant_types                = ["authorization_code", "refresh_token"]
 
   vault_path_prefix = "infra"
 

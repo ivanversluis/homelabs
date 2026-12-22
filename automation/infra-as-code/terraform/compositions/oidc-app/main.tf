@@ -36,6 +36,7 @@ module "authentik" {
   launch_url   = "https://${var.subdomain}.${var.domain}"
   groups       = var.groups
   entitlements = var.entitlements
+  bind_groups_to_application = var.bind_groups_to_application
 
   scope_mapping_names     = var.scope_mapping_names
   authorization_flow_slug = var.authorization_flow_slug
