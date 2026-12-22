@@ -18,6 +18,8 @@
 
 **Operational warning:** do not use legacy `scripts/vault-post-deploy.sh` to perform this migration or HA recovery; it assumes a single Vault pod and may initialize/handle key material. Use the review helper `scripts/lifecycle/vault-unseal-ha.sh` and interactive, threshold-held shares only after confirming `Initialized=true`.
 
+The focused [issue #356 probe rehearsal](../../infra/vault/candidates/raft-ha/rehearsal/probe-rehearsal.md) provides the timing and chart-render procedure. A successful repository render is not proof of runtime recovery; keep the production cutover blocked until its complete supervised matrix passes.
+
 ## Hard preparation gates
 
 - Independent `admin`/`wheel` SSH path functional without Vault/Semaphore; declare maintenance window and a downtime notice for ESO, SSH signing and Semaphore.
