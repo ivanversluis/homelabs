@@ -6,4 +6,3 @@ resources:
   - helmrepository.yaml
   - helmrelease.yaml
   - vault-kong-netpol.yaml
-  - vault-ingress.yaml

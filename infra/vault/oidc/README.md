@@ -20,7 +20,11 @@ or Vault server TLS are made by this change. Do not initialize/restart Vault.
 
 ## 2. Flux and route
 
-Merge the reviewed PR through normal CI. Flux adds an HTTPS Kong route for
+Merge the reviewed PR through normal CI. The `vault-ingress` Flux Kustomization
+substitutes the domain from `flux-domain-vars` after Kong is ready. The root
+Kustomization deliberately has no domain substitution; keep the Ingress out of
+its direct resource list. Vault's HelmRelease and NetworkPolicy stay with their
+existing owner. Flux adds an HTTPS Kong route for
 `vault.<domain>` to the existing `vault-active` Service, preserving paths and
 the existing wildcard SNI configuration. Kong already permits egress TCP 8200;
 Vault now permits matching Kong pods on that port. The existing public tunnel
