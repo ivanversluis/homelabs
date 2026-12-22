@@ -25,18 +25,11 @@ Primary mission:
 - enforce policy-as-code guardrails,
 - and preserve safe, auditable delivery practices.
 
-## Skill Sources
+## Reference Sources
 
-Use these files as the first reference set:
-- `.claude/skills/kubernetes-security-policies/SKILL.md`
-- `.claude/skills/kubernetes-security-policies/references/pod-security-standards.md`
-- `.claude/skills/kubernetes-security-policies/references/network-policies.md`
-- `.claude/skills/kubernetes-security-policies/references/rbac.md`
-- `.claude/skills/kubernetes-security-policies/references/security-contexts.md`
-- `.claude/skills/kubernetes-security-policies/references/admission-control.md`
-- `.claude/skills/kubernetes-security-policies/references/secrets-management.md`
-- `.claude/skills/kubernetes-security-policies/references/image-security.md`
-- `.claude/skills/kubernetes-security-policies/references/best-practices.md`
+Use the repository's [agent policy](../../AGENTS.md),
+[repository conventions](../copilot-instructions.md), existing security
+manifests, and authoritative upstream Kubernetes documentation for the task.
 
 ## Non-Negotiable Rules
 

@@ -28,15 +28,41 @@ Instead:
   quoting them, or filter them out:
   `... | grep -v -i -F -f "$(git rev-parse --git-common-dir)/info/forbidden-patterns"`.
 
-Before **any** `gh issue/pr create|edit|comment`, `git commit` or `git push`,
-check the exact text:
+### Publication preflight
+
+Review the exact outbound content before any Git/GitHub write, including
+changes, file names, refs, commit messages, issue/PR bodies, and comments.
+When the checker and private patterns are available, scan it with:
 
 ```bash
 scripts/check-sensitive-data.sh --label "PR body" /path/to/body.md
 ```
 
-Never bypass the guardrails (`--no-verify`, `-c core.hooksPath=...`, editing the
-hooks). If a guard blocks you, redact; do not work around it.
+Exit 0 permits publication after review; exit 1 requires redaction and a rescan.
+Exit 3 means the patterns are unavailable, not that the scan passed.
+Any other checker error must be resolved before publishing.
+
+### Temporary repository-only agent mode
+
+If private patterns are unavailable (exit 3), or a connector-only session
+cannot run the local checker, agents may publish branches, commits, issues,
+comments, and pull requests under these conditions:
+
+- Use only public repository material and public technical references. Do not
+  publish private context, credentials, or live-system evidence such as logs,
+  screenshots, telemetry, and real hostnames.
+- The agent reviews every outgoing change and text for private values, uses
+  placeholders, and reports that the local private-pattern scan was unavailable.
+- Leave GitHub security checks and review/merge requirements in place. They
+  run after publication and do not prevent initial exposure.
+- If a private value is found, the checker fails unexpectedly, or private/live
+  evidence is needed, stop until the normal preflight can be performed.
+
+With local Git hooks enabled and missing patterns, use
+`ALLOW_MISSING_SENSITIVE_PATTERNS=1` for the individual commit or push command
+only under these conditions. Connector-only agents can use GitHub write tools
+after the same review. Never use `--no-verify`, override `core.hooksPath`, or
+suppress a finding.
 
 If a private value was published, stop and tell the user immediately. Follow the
 incident steps in [docs/sensitive-data-guard.md](docs/sensitive-data-guard.md).

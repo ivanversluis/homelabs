@@ -23,6 +23,30 @@ one per line, and never printed. They are merged from:
 2. `<git-common-dir>/info/forbidden-patterns`, which lives inside `.git` and is therefore never committed;
 3. `~/.config/homelabs/forbidden-patterns`, used by the machine-wide agent hook outside the repo.
 
+## Repository-only agent sessions (temporary)
+
+The normal private-pattern preflight is required when the patterns are
+available. Hosted agents and GitHub API/MCP-only sessions do not automatically
+receive repository Actions secrets. For public-repository maintenance only,
+[AGENTS.md](../AGENTS.md) permits publication when the pattern sources are
+unavailable, after reviewing the exact outbound content and excluding all
+private context and live-system evidence.
+
+The checker still reports exit 3 for missing patterns. In a clone with Git
+hooks enabled, the existing per-command opt-in allows only that exit code:
+
+```bash
+ALLOW_MISSING_SENSITIVE_PATTERNS=1 git commit -m "Describe public repository change"
+ALLOW_MISSING_SENSITIVE_PATTERNS=1 git push
+```
+
+Do not persist this variable or use it for tasks involving private/live-system
+evidence. The hooks still reject matches and unexpected checker errors.
+Connector-only agents follow the same review requirement without claiming that
+the private-pattern scan passed. GitHub checks are unchanged and run after
+publication; they cannot prevent the initial exposure. All normal review and
+merge requirements remain in place.
+
 ## Setup (once per machine/clone)
 
 ```bash
@@ -52,8 +76,8 @@ pattern files and in the optional multi-line repository secret
 
 Notes:
 
-- The git hooks fail closed when no patterns are configured. Set
-  `ALLOW_MISSING_SENSITIVE_PATTERNS=1` for a single command if you really must.
+- The git hooks fail closed by default when no patterns are configured. Use the
+  per-command repository-only opt-in above only when all its conditions apply.
 - The agent hook fails open on internal errors and timeouts (so it never blocks
   unrelated work); CI is the backstop.
 - Fork pull requests do not receive secrets, so the CI text guard skips them.
