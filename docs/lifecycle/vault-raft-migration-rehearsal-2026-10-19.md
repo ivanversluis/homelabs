@@ -168,7 +168,7 @@ Calico `zt-default-deny` affects `vault-raft-rehearsal`; the existing production
 
 First `vault-0` ran with probe timeouts (3 seconds), returned no timely HTTP headers and was killed by kubelet; exit 137 was a symptom of the probe-triggered kill, **not** proof of OOM. `vault status` and localhost health also initially stalled. With liveness temporarily disabled and an intentional restart, `vault-0` responded HTTP 503 while sealed and became healthy after manual unseal.
 
-**Open defect:** determine whether the root cause is Longhorn startup latency, Raft recovery/I/O, CPU pressure, timeout settings or an actual Vault stall. Design and render a suitable `startupProbe`/liveness grace period, restore probes **one member at a time**, and demonstrate startup, sealed state and recovery with probes enabled. Never accept `livenessProbe.enabled=false` as final production configuration.
+**Open defect:** determine whether the root cause is Longhorn startup latency, Raft recovery/I/O, CPU pressure, timeout settings or an actual Vault stall. Design and render a suitable `startupProbe`/liveness grace period, restore probes **one member at a time**, and demonstrate startup, sealed state and recovery with probes enabled. Never accept `livenessProbe.enabled=false` as final production configuration. The subsequent [issue #356 probe rehearsal](../../infra/vault/candidates/raft-ha/rehearsal/probe-rehearsal.md) defines the measured, chart-rendered trial and runtime acceptance gates; no new timings are asserted here.
 
 ### D. Follower PVC lacks nested Raft directory
 

@@ -4,6 +4,8 @@
 
 **Operator checkpoint (19 October 2026):** Steps 1–13 have **passed for synthetic data** through snapshot creation/integrity verification, including three Raft voters, leader failover/return and KV/policy/SSH CA integrity. A **separate snapshot-restore exercise** has reached only target preflight: namespace `vault-raft-restore-test`, separate 10Gi Bound Longhorn PVC, Vault `Initialized=false`, `Sealed=true`. **No target initialization or snapshot restore has occurred. Step 14 (return to the original file backend) is also still pending. Leave all resources unchanged until the next supervised session.** The complete execution narrative, evidence, outstanding blockers and read-only resume commands are in [the 2026-10-19 field report](../../../../../docs/lifecycle/vault-raft-migration-rehearsal-2026-10-19.md). Production `vault` remains standalone file-backed.
 
+**Issue #356 follow-up:** use the [bounded probe rehearsal](./probe-rehearsal.md) for the read-only timing observer, chart-validated evidence-derived trial, one-member rollout, post-start stall test and rollback gate. The original diagnostic liveness disable below describes the earlier migration rehearsal; it is not the final probe configuration.
+
 ## Rehearsal prerequisites
 
 - `kubectl`, `helm`, `jq` and a local `vault` CLI matching **2.0.4** (or `kubectl exec`).
