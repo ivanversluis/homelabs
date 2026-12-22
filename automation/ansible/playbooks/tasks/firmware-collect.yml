@@ -1,0 +1,38 @@
+---
+# Raw transport works without staging the Ansible module on fragile Arch Python.
+- name: Execute firmware collector
+  ansible.builtin.raw: >-
+    printf '%s\n' {{ firmware_request | to_json | b64encode | quote }} |
+    {{ firmware_interpreter | quote }} -c {{ firmware_loader | quote }}
+  register: firmware_raw
+  when: firmware_interpreter | length > 0
+  changed_when: false
+  failed_when: false
+  no_log: true
+  check_mode: false
+
+- name: Extract collector response
+  ansible.builtin.set_fact:
+    firmware_frames: >-
+      {{ firmware_raw.stdout | default('') | regex_findall('(?m)^FIRMWARE_RESULT_JSON:(.+)\r?$') }}
+    firmware_report:
+      outcome: error
+      error: "Collector did not return valid inventory (rc={{ firmware_raw.rc | default('unavailable') }})"
+  no_log: true
+
+- name: Decode machine-readable firmware result
+  when:
+    - firmware_interpreter | length > 0
+    - firmware_raw.rc | default(1) == 0
+    - firmware_frames | length == 1
+  block:
+    - name: Parse framed firmware result
+      ansible.builtin.set_fact:
+        firmware_report: "{{ firmware_frames[0] | from_json }}"
+      no_log: true
+  rescue:
+    - name: Mark invalid JSON response
+      ansible.builtin.set_fact:
+        firmware_report:
+          outcome: error
+          error: Invalid firmware collector JSON

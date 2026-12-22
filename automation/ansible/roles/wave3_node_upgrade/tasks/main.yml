@@ -131,6 +131,11 @@
       *) echo 'Unexpected Kubernetes package candidate for {{ pkg }}' >&2; exit 1 ;;
     esac
     {% endfor %}
+    {% if wave3_node_firmware_bootstrap | default(false) | bool %}
+    for pkg in fwupd fwupd-efi udisks2 efibootmgr dmidecode nvme-cli tpm2-tools ethtool intel-ucode; do
+      pacman -Si --dbpath "$probe" "$pkg" >/dev/null
+    done
+    {% endif %}
   changed_when: false
   register: wave3_node_repo_probe
 
@@ -211,7 +216,9 @@
   changed_when: true
 
 - name: Perform full Arch Linux system upgrade
-  ansible.builtin.raw: pacman -Syu --noconfirm
+  ansible.builtin.raw: >-
+    pacman -Syu --noconfirm
+    {{ 'fwupd fwupd-efi udisks2 efibootmgr dmidecode nvme-cli tpm2-tools ethtool intel-ucode' if wave3_node_firmware_bootstrap | default(false) | bool else '' }}
   changed_when: true
   register: wave3_node_pacman_upgrade
 

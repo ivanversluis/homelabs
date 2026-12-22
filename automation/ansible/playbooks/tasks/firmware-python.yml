@@ -1,0 +1,19 @@
+---
+- name: Discover existing Python without package changes
+  ansible.builtin.raw: |
+    for python in /usr/bin/python3 /opt/homelab-ansible/python-standalone/bin/python3.12; do
+      if test -x "$python" && "$python" -c 'import glob,hashlib,json,os,pathlib,platform,re,shutil,subprocess,sys,tempfile,urllib.request,base64,io' >/dev/null 2>&1; then
+        printf 'FIRMWARE_PYTHON=%s\n' "$python"
+        exit 0
+      fi
+    done
+    exit 1
+  register: firmware_python
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Record detected interpreter
+  ansible.builtin.set_fact:
+    firmware_interpreter: >-
+      {{ (firmware_python.stdout | default('') | regex_findall('(?m)^FIRMWARE_PYTHON=(/[^\r\n]+)\r?$') | first) | default('') }}
