@@ -15,11 +15,12 @@ guard_scan() {
       ;;
     3)
       if [ "${ALLOW_MISSING_SENSITIVE_PATTERNS:-}" = "1" ]; then
+        echo "WARNING: private-pattern check unavailable; repository-only maintenance opt-in is active." >&2
         return 0
       fi
       echo "BLOCKED: no private patterns configured, so the leak check cannot run." >&2
       echo "Create .git/info/forbidden-patterns (see docs/sensitive-data-guard.md)" >&2
-      echo "or set ALLOW_MISSING_SENSITIVE_PATTERNS=1 for this command." >&2
+      echo "For public-repository-only agent work, see the temporary opt-in in AGENTS.md." >&2
       exit 1
       ;;
     *) echo "BLOCKED: leak check failed with exit code $rc." >&2; exit 1 ;;

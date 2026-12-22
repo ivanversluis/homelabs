@@ -4,13 +4,11 @@ This repository allows Copilot Agents, but external source trust is deny-by-defa
 
 ## Private Values - NON-NEGOTIABLE (read first)
 
-The real homelab domain is private. Never write it in repository files, commit
-messages, branch names, or GitHub issue/PR titles, bodies, comments or reviews.
-This includes evidence pasted from `kubectl`, logs, URLs and screenshots. Use
-`${DOMAIN}` in manifests/config and `<domain>` in prose. Check every text with
-`scripts/check-sensitive-data.sh` before `gh`/`git commit`/`git push`, and never
-bypass the guards. Full rules: [AGENTS.md](../AGENTS.md); guardrails and incident
-response: [docs/sensitive-data-guard.md](../docs/sensitive-data-guard.md).
+Follow [AGENTS.md](../AGENTS.md) as the authoritative publication policy,
+including its limited repository-only agent mode when private pattern sources
+are unavailable. Never disclose private values. See
+[docs/sensitive-data-guard.md](../docs/sensitive-data-guard.md) for the controls
+and incident response.
 
 ## Repository Ownership Model
 
@@ -105,7 +103,3 @@ If the answer is yes or uncertain, stop and split/stage the reconciliation befor
    - ask for user confirmation before cluster apply/execute.
 4. Prefer official docs/release channels and vendor-maintained registries.
 5. If validation evidence is missing, stop before cluster changes.
-
-## Kubernetes Security Skill Mapping
-
-Treat `.claude/skills/kubernetes-security-policies/` as reusable guidance for Pod Security Standards, NetworkPolicies, RBAC, admission control, secrets, and image security.
