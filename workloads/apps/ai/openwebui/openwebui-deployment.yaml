@@ -27,7 +27,7 @@ spec:
         fsGroup: 0
       containers:
         - name: openwebui
-          image: ghcr.io/open-webui/open-webui:v0.14.0
+          image: ghcr.io/open-webui/open-webui:v0.14.2
           ports:
             - containerPort: 8080
               name: http
