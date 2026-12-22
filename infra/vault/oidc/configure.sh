@@ -44,6 +44,19 @@ optional() {
   result=$(v "$@" 2>"$err") || rc=$?
   if [ "$rc" = 0 ]; then rm -f "$err"; printf '%s\n' "$result"; return 0; fi
   if [ "$rc" = 2 ] && { grep -q '^No value found at ' "$err" || grep -q '^No value found at ' <<< "$result"; }; then rm -f "$err"; return 3; fi
+  # An empty JSON alias list can exit 2 without a not-found message.
+  # Confirm the empty result using table output; never accept an API error.
+  if [ "$rc" = 2 ] && [ "$*" = "list -format=json identity/group-alias/id" ]; then
+    local table table_rc=0
+    table=$(v list -format=table identity/group-alias/id 2>&1) || table_rc=$?
+    if [ "$table_rc" = 2 ] &&
+       grep -Eq '^No value found at identity/group-alias/id/?$|^No entries found\.?$' <<< "$table" &&
+       ! grep -Eq 'Code: [45][0-9][0-9]|Error (listing|making|reading)' <<< "$table"; then
+      rm -f "$err"
+      return 3
+    fi
+    printf '%s\n' "$table" >&2
+  fi
   cat "$err" >&2; rm -f "$err"; return 1
 }
 
