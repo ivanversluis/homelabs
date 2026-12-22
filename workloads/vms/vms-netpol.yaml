@@ -134,3 +134,33 @@ spec:
       ports:
         - protocol: TCP
           port: 22
+
+---
+# 7. Management VM: allow its Kubernetes API client, not namespace-wide access.
+# Match the VM launcher labels, so CDI importers and unrelated VMs remain denied.
+# Keep both documented API endpoints for the service and direct control-plane path.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-debian-bookworm-egress-apiserver
+  namespace: vms
+spec:
+  podSelector:
+    matchLabels:
+      app: debian-bookworm
+      kubevirt.io: virt-launcher
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 10.96.0.1/32
+      ports:
+        - protocol: TCP
+          port: 443
+    - to:
+        - ipBlock:
+            cidr: 172.16.20.200/32
+      ports:
+        - protocol: TCP
+          port: 6443
