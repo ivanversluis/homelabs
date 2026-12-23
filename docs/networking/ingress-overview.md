@@ -99,3 +99,51 @@ Other Kubernetes Ingress rules such as `homebox`, `homepage`, `openwebui`, `term
 5. For a **live** audit, compare Cloudflare's ordered tunnel ingress rules and DNS records with this table, and compare actual `kubectl get ingress -A` and `kubectl get svc -A` output. Do not paste unredacted hostnames, IPs or logs into GitHub.
 
 These steps validate declared state safely. They do not claim to have probed live endpoints, credentials, TLS, or live Cloudflare configuration.
+
+
+## Service hostname contract (Argo CD pilot, #361)
+
+[service-hostnames.json](service-hostnames.json) is the versioned, non-secret
+contract for the Argo CD hostname, issuer and callback/probe paths. Infrastructure
+maintainers own changes to it. The Terraform managed_apps map remains the
+authoritative public tunnel inventory; the contract does not own Cloudflare
+Access or override Flux/Terraform state. The private domain remains a runtime
+input to both systems, never a contract field.
+
+The existing public-routes consistency workflow now also verifies the Argo CD
+HelmRelease global domain, URL and issuer, Terraform module domain/slug/subdomain
+and redirect, tunnel routes, Gatus probe, Homepage link, Authentik repair script,
+OIDC callback inventory and tunnel validation script against the contract. It
+runs without credentials. Other services continue to use the existing public
+route guard until deliberately added to the contract; no auto-generation or
+live hostname change is introduced.
+
+To propose a hostname change:
+
+1. Update the contract and every reported consumer together; keep the private
+   domain as a Flux substitution or Terraform input. Review the rendered
+   resources with a synthetic domain and run the two guards and regression tests.
+2. Run Terraform validation and a private read-only plan; verify expected
+   routes and strict Authentik redirects. Reject unrelated changes, including
+   dashboard-managed Access policy edits. Do not publish plans or URLs.
+3. In a maintenance window, preserve the old route and callback while adding
+   the new ones where supported. Verify DNS, TLS, OIDC discovery, login/callback,
+   Gatus and Homepage with the existing validation scripts. The repair script
+   writes provider settings; do not run it during a read-only check.
+4. Remove the old route and callback only after verification and a rollback
+   window. Roll back each consumer to its previous Git revision and re-establish
+   its previous redirect/route if needed; keep the previous entry available until
+   the old login path is proven. Reconcile through the existing GitOps owners.
+
+Static checks (no live apply):
+
+```bash
+python3 scripts/validate-public-routes.py
+python3 scripts/validate-service-hostnames.py
+python3 scripts/tests/test-validate-service-hostnames.py
+```
+
+A passing static check establishes agreement of tracked declarations, not
+equality of private runtime domain inputs, successful OIDC login, or live
+Cloudflare configuration. These remain explicit operator checks before closing
+the migration issue.
