@@ -8,6 +8,14 @@ on:
       - "workloads/apps/homepage/homepage-configmap.yaml"
       - "docs/networking/ingress-overview.md"
       - "scripts/validate-public-routes.py"
+      - "docs/networking/service-hostnames.json"
+      - "infra/argocd/helmrelease.yaml"
+      - "automation/infra-as-code/terraform/deployments/argocd/main.tf"
+      - "scripts/iam-patch-authentik-redirect-uris.sh"
+      - "scripts/iam-oidc-callback-validation.sh"
+      - "scripts/zero-trust-test-tunnel-endpoints.sh"
+      - "scripts/validate-service-hostnames.py"
+      - "scripts/tests/test-validate-service-hostnames.py"
       - ".github/workflows/public-routes-consistency.yml"
   push:
     branches: [main]
@@ -17,6 +25,14 @@ on:
       - "workloads/apps/homepage/homepage-configmap.yaml"
       - "docs/networking/ingress-overview.md"
       - "scripts/validate-public-routes.py"
+      - "docs/networking/service-hostnames.json"
+      - "infra/argocd/helmrelease.yaml"
+      - "automation/infra-as-code/terraform/deployments/argocd/main.tf"
+      - "scripts/iam-patch-authentik-redirect-uris.sh"
+      - "scripts/iam-oidc-callback-validation.sh"
+      - "scripts/zero-trust-test-tunnel-endpoints.sh"
+      - "scripts/validate-service-hostnames.py"
+      - "scripts/tests/test-validate-service-hostnames.py"
       - ".github/workflows/public-routes-consistency.yml"
   workflow_dispatch:
 
@@ -30,3 +46,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Public route, monitoring, navigation and documentation are consistent
         run: python3 scripts/validate-public-routes.py
+      - name: Service hostname and OIDC contract
+        run: python3 scripts/validate-service-hostnames.py
+      - name: Service hostname mismatch regression tests
+        run: python3 scripts/tests/test-validate-service-hostnames.py

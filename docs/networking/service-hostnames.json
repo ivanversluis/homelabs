@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "services": {
+    "argocd": {
+      "subdomain": "argocd",
+      "issuer_subdomain": "auth",
+      "issuer_slug": "argocd",
+      "callback_path": "/auth/callback",
+      "probe_path": "/api/version"
+    }
+  }
+}
