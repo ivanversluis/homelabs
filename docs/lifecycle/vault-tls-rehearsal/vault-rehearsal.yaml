@@ -1,0 +1,93 @@
+# Disposable single-node listener smoke test, not a production or Raft rehearsal.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vault-rehearsal-config
+  namespace: vault-tls-rehearsal
+data:
+  vault.hcl: |
+    disable_mlock = true
+    storage "inmem" {}
+    listener "tcp" {
+      address = "127.0.0.1:8200"
+      cluster_address = "127.0.0.1:8201"
+      tls_disable = 1
+    }
+    listener "tcp" {
+      address = "0.0.0.0:8202"
+      cluster_address = "127.0.0.1:8203"
+      tls_cert_file = "/vault/tls/tls.crt"
+      tls_key_file = "/vault/tls/tls.key"
+      tls_min_version = "tls12"
+    }
+    api_addr = "https://vault-rehearsal.${DOMAIN}:8202"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vault-rehearsal
+  namespace: vault-tls-rehearsal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: vault-rehearsal
+  template:
+    metadata:
+      labels:
+        app: vault-rehearsal
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: vault
+          image: hashicorp/vault:2.0.4
+          command: ["vault", "server", "-config=/vault/config/vault.hcl"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: https
+              containerPort: 8202
+          volumeMounts:
+            - name: config
+              mountPath: /vault/config
+              readOnly: true
+            - name: tls
+              mountPath: /vault/tls
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      volumes:
+        - name: config
+          configMap:
+            name: vault-rehearsal-config
+        - name: tls
+          secret:
+            secretName: vault-rehearsal-tls
+            defaultMode: 0440
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: vault-rehearsal-isolate
+  namespace: vault-tls-rehearsal
+spec:
+  podSelector:
+    matchLabels:
+      app: vault-rehearsal
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress: []
