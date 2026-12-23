@@ -1,12 +1,3 @@
 # Known moving references on main. Keep entries sorted; duplicate lines represent
 # duplicate occurrences. New entries require review, and stale entries must be
 # removed when the corresponding reference is pinned.
-workloads/apps/firewall-manager/base/api.yaml|image=ghcr.io/ivanversluis/firewall-manager-api:latest
-workloads/apps/firewall-manager/base/webui.yaml|image=ghcr.io/ivanversluis/firewall-manager-webui:latest
-workloads/apps/firewall-manager/base/worker.yaml|image=ghcr.io/ivanversluis/firewall-manager-worker:latest
-workloads/apps/firewall-manager/overlays/prod/kustomization.yaml|newTag=latest
-workloads/apps/firewall-manager/overlays/prod/kustomization.yaml|newTag=latest
-workloads/apps/firewall-manager/overlays/prod/kustomization.yaml|newTag=latest
-workloads/apps/firewall-manager/overlays/staging/kustomization.yaml|newTag=staging
-workloads/apps/firewall-manager/overlays/staging/kustomization.yaml|newTag=staging
-workloads/apps/firewall-manager/overlays/staging/kustomization.yaml|newTag=staging
