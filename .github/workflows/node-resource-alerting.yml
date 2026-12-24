@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - platform/observability/grafana/**
+      - platform/observability/vault/grafana-clickhouse-datasource-externalsecret.yaml
       - platform/observability/kustomization.yaml
       - platform/observability/prometheus/prometheus.yml
       - scripts/test-weather-telemetry.py
@@ -21,6 +22,7 @@ on:
     branches: [main]
     paths:
       - platform/observability/grafana/**
+      - platform/observability/vault/grafana-clickhouse-datasource-externalsecret.yaml
       - platform/observability/kustomization.yaml
       - platform/observability/prometheus/prometheus.yml
       - scripts/test-grafana-infrastructure.py

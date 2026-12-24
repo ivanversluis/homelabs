@@ -13,3 +13,5 @@ resources:
   - kong-routeros-kustomization.yaml
   - identity-ingress-kustomization.yaml
   - home-exporters-kustomization.yaml
+  - clickhouse-bootstrap-kustomization.yaml
+  - clickhouse-kustomization.yaml

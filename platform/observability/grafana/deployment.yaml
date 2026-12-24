@@ -56,6 +56,9 @@ spec:
             # installation avoids delaying readiness if the catalog is unavailable.
             - name: GF_PLUGINS_PREINSTALL
               value: "volkovlabs-echarts-panel@7.3.0"
+            # Provisioned datasource needs its plugin before startup.
+            - name: GF_PLUGINS_PREINSTALL_SYNC
+              value: "grafana-clickhouse-datasource@4.26.0"
             # OIDC via Authentik
             - name: GF_AUTH_GENERIC_OAUTH_ENABLED
               value: "true"
@@ -93,8 +96,7 @@ spec:
               subPath: grafana.ini
               readOnly: true
             - name: datasources
-              mountPath: /etc/grafana/provisioning/datasources/datasources.yaml
-              subPath: datasources.yaml
+              mountPath: /etc/grafana/provisioning/datasources
               readOnly: true
             - name: alerting-contact-points
               mountPath: /etc/grafana/provisioning/alerting/contact-points.yaml
@@ -152,8 +154,20 @@ spec:
           configMap:
             name: grafana-config
         - name: datasources
-          configMap:
-            name: grafana-datasources
+          projected:
+            defaultMode: 0440
+            sources:
+              - configMap:
+                  name: grafana-datasources
+                  items:
+                    - key: datasources.yaml
+                      path: datasources.yaml
+              - secret:
+                  name: grafana-clickhouse-datasource
+                  optional: true
+                  items:
+                    - key: clickhouse.yaml
+                      path: clickhouse.yaml
         - name: alerting-contact-points
           configMap:
             name: grafana-alerting-contact-points

@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clickhouse
+  namespace: network-telemetry
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: clickhouse
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: clickhouse
+    spec:
+      serviceAccountName: clickhouse
+      automountServiceAccountToken: false
+      nodeSelector:
+        node.longhorn.io/create-default-disk: "true"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: clickhouse
+          image: clickhouse/clickhouse-server:26.8.62.8@sha256:a46f4e09a58c9866282219cda2db66b1483c7c4c053173b9662c030cc3458357
+          # Bypass Docker entrypoint's root/chown and user bootstrap; ESO owns users.
+          command: [clickhouse-server]
+          args: [--config-file=/etc/clickhouse-server/config.xml]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: https
+              containerPort: 8443
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+              ephemeral-storage: 256Mi
+          readinessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 10
+          startupProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 30
+            failureThreshold: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/clickhouse
+            - name: config
+              mountPath: /etc/clickhouse-server/config.d/99-ntc.xml
+              subPath: server.xml
+              readOnly: true
+            - name: users
+              mountPath: /etc/clickhouse-server/users.d/99-ntc.xml
+              subPath: users.xml
+              readOnly: true
+            - name: tls
+              mountPath: /etc/clickhouse-tls
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: runtime
+              mountPath: /var/run/clickhouse-server
+            - name: logs
+              mountPath: /var/log/clickhouse-server
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: clickhouse-data
+        - name: config
+          configMap:
+            name: clickhouse-config
+        - name: users
+          secret:
+            secretName: clickhouse-users
+            defaultMode: 0440
+        - name: tls
+          secret:
+            secretName: clickhouse-server-tls
+            defaultMode: 0440
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: runtime
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: logs
+          emptyDir:
+            sizeLimit: 64Mi
