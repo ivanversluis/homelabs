@@ -1,0 +1,51 @@
+<clickhouse>
+    <logger replace="replace">
+        <level>warning</level>
+        <console>true</console>
+    </logger>
+    <listen_host replace="replace">0.0.0.0</listen_host>
+    <http_port remove="remove"/>
+    <tcp_port remove="remove"/>
+    <tcp_port_secure remove="remove"/>
+    <interserver_http_port remove="remove"/>
+    <https_port>8443</https_port>
+    <openSSL>
+        <server>
+            <certificateFile>/etc/clickhouse-tls/tls.crt</certificateFile>
+            <privateKeyFile>/etc/clickhouse-tls/tls.key</privateKeyFile>
+            <disableProtocols>sslv2,sslv3,tlsv1,tlsv1_1</disableProtocols>
+        </server>
+    </openSSL>
+    <access_control_improvements>
+        <settings_constraints_replace_previous>true</settings_constraints_replace_previous>
+    </access_control_improvements>
+    <max_server_memory_usage>1610612736</max_server_memory_usage>
+    <storage_configuration>
+        <disks>
+            <default>
+                <keep_free_space_bytes>268435456</keep_free_space_bytes>
+            </default>
+        </disks>
+    </storage_configuration>
+    <!-- Avoid continuous system-table logging on the temporary 1Gi volume. -->
+    <query_log remove="remove"/>
+    <query_thread_log remove="remove"/>
+    <query_views_log remove="remove"/>
+    <part_log remove="remove"/>
+    <trace_log remove="remove"/>
+    <metric_log remove="remove"/>
+    <asynchronous_metric_log remove="remove"/>
+    <text_log remove="remove"/>
+    <session_log remove="remove"/>
+    <processors_profile_log remove="remove"/>
+    <opentelemetry_span_log remove="remove"/>
+    <error_log remove="remove"/>
+    <crash_log remove="remove"/>
+    <backup_log remove="remove"/>
+    <latency_log remove="remove"/>
+    <blob_storage_log remove="remove"/>
+    <filesystem_cache_log remove="remove"/>
+    <zookeeper_log remove="remove"/>
+    <asynchronous_insert_log remove="remove"/>
+    <query_metric_log remove="remove"/>
+</clickhouse>

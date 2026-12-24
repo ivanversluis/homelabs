@@ -35,6 +35,7 @@ resources:
   - vault/grafana-admin-external-secret.yaml
   - vault/grafana-alerting-externalsecret.yaml
   - vault/grafana-oidc-externalsecret.yaml
+  - vault/grafana-clickhouse-datasource-externalsecret.yaml
   # DNS ServiceMonitors
   - dns/coredns-servicemonitor.yaml
   - dns/pihole-servicemonitor.yaml

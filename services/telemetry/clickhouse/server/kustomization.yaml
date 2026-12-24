@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - clickhouse-serviceaccount.yaml
+  - clickhouse-pvc.yaml
+  - clickhouse-deployment.yaml
+  - clickhouse-service.yaml
+  - clickhouse-networkpolicy.yaml
+configMapGenerator:
+  - name: clickhouse-config
+    namespace: network-telemetry
+    files:
+      - server.xml=clickhouse-server.xml
