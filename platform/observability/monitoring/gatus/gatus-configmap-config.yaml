@@ -209,6 +209,32 @@ data:
               - "has([BODY].Version) == true"
             alerts: *discord_alert
 
+  35-infra-internal.yaml: |
+    # Internal-only (Kong split-horizon); do not use the Cloudflare resolver.
+    endpoints:
+      - name: homelable
+        group: 20-infra
+        url: "https://homelable.${DOMAIN}/api/v1/health"
+        interval: 60s
+        client:
+          timeout: 10s
+        ui:
+          hide-url: true
+          hide-hostname: true
+          hide-port: true
+          hide-errors: false
+        conditions:
+          - "[STATUS] == 200"
+          - "[CERTIFICATE_EXPIRATION] > 168h"
+          - "[RESPONSE_TIME] < 2500"
+          - "[BODY].status == ok"
+        alerts:
+          - type: discord
+            description: "Internal Homelable health check failed"
+            failure-threshold: 3
+            success-threshold: 2
+            send-on-resolved: true
+
   40-services.yaml: |
     # 30-services | 3 checks
     endpoints:

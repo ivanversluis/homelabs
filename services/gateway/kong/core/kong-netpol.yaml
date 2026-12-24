@@ -330,6 +330,17 @@ spec:
       ports:
         - protocol: TCP
           port: 3000
+    # Homelable LAN-only frontend (backend is never a Kong upstream)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: homelable
+          podSelector:
+            matchLabels:
+              app: homelable-frontend
+      ports:
+        - protocol: TCP
+          port: 8080
     # homebox inventory
     - to:
         - namespaceSelector:

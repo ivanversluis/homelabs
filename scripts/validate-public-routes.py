@@ -35,7 +35,9 @@ HOMEPAGE_GROUPS = {
     "Unmanaged / verify": None,
 }
 # Internal Kong ingress reached from inside Kubernetes, NOT published by tunnel.tf.
-INTERNAL_HOSTS = {"api-gw": "30-services"}
+INTERNAL_HOSTS = {"api-gw": "30-services", "homelable": "20-infra"}
+# Some internal hosts have a user-facing Homepage card; API-only routes need not.
+INTERNAL_HOMEPAGE_HOSTS = {"homelable"}
 # The edge synthetic certificate/domain check intentionally duplicates Homepage.
 SYNTHETIC_ENDPOINTS = {"cloudflare-domain": ("homepage", "00-edge")}
 # Preserved from the previous Homepage. Not claimed to be published or reachable.
@@ -199,11 +201,19 @@ def main():
         if host in routes:
             if HOMEPAGE_GROUPS[heading] != routes[host]["group"]:
                 errors.append(f"Homepage '{host}' group disagrees with Terraform")
+        elif host in INTERNAL_HOMEPAGE_HOSTS:
+            if HOMEPAGE_GROUPS[heading] != INTERNAL_HOSTS[host]:
+                errors.append(f"internal Homepage host '{host}' has wrong group")
         elif host not in UNMANAGED_HOMEPAGE_HOSTS or HOMEPAGE_GROUPS[heading] is not None:
             errors.append(f"Homepage links to undeclared public host '{host}'")
     for host in routes:
         if host not in by_link:
             errors.append(f"published host '{host}' missing from Homepage")
+    for host in INTERNAL_HOMEPAGE_HOSTS:
+        if host not in by_link:
+            errors.append(f"internal host '{host}' missing from Homepage")
+        if len(by_host.get(host, [])) != 1:
+            errors.append(f"internal host '{host}' needs exactly one Gatus check")
     for host in UNMANAGED_HOMEPAGE_HOSTS:
         if host in routes:
             errors.append(f"legacy Homepage exception '{host}' is now managed; remove exception")

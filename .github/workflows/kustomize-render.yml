@@ -11,6 +11,7 @@ on:
       - "services/**"
       - "workloads/**"
       - "scripts/validate-kustomizations.sh"
+      - "scripts/test-homelable.py"
       - "scripts/validate-longhorn-oauth2-selector.py"
       - "scripts/iam-patch-authentik-redirect-uris.sh"
       - "scripts/validate-mutable-images.py"
@@ -24,6 +25,7 @@ on:
       - "services/**"
       - "workloads/**"
       - "scripts/validate-kustomizations.sh"
+      - "scripts/test-homelable.py"
       - "scripts/validate-longhorn-oauth2-selector.py"
       - "scripts/iam-patch-authentik-redirect-uris.sh"
       - "scripts/validate-mutable-images.py"
@@ -61,6 +63,12 @@ jobs:
 
       - name: Validate mutable image baseline
         run: python3 scripts/validate-mutable-images.py
+
+      - name: Validate Homelable integration contract
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-yaml
+          /usr/bin/python3 scripts/test-homelable.py
 
       - name: Render manifests with synthetic substitutions
         run: bash scripts/validate-kustomizations.sh

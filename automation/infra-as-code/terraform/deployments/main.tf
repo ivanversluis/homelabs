@@ -105,6 +105,12 @@ module "portainer" {
   cloudflare_team_name  = local.cf.team_name
 }
 
+# Internal-only: Authentik and Vault, no Cloudflare publication.
+module "homelable" {
+  source = "./homelable"
+  domain = var.domain
+}
+
 # ── User Applications ─────────────────────────────────────────────────────────
 
 module "homebox" {
