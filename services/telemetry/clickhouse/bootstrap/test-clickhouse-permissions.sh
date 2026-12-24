@@ -15,6 +15,7 @@ cleanup() {
   rm -rf "$tmp"
 }
 trap cleanup EXIT
+trap 'echo "Permission test failed at line $LINENO" >&2' ERR
 export TEST_MIGRATOR="$(openssl rand -hex 32)"
 export TEST_WRITER="$(openssl rand -hex 32)"
 export TEST_READER="$(openssl rand -hex 32)"
@@ -83,9 +84,16 @@ port="$(docker port "$container" 8443/tcp | awk -F: 'NR == 1 {print $NF}')"
 url="https://localhost:$port/"
 query() {
   local user="$1" password="$2" sql="$3"
-  curl --silent --show-error --fail-with-body --max-time 10 \
+  local status
+  status="$(curl --silent --show-error --max-time 10 \
     --cacert "$tmp/tls/tls.crt" --user "$user:$password" \
-    --data-binary "$sql" "$url"
+    --output "$tmp/query-body" --write-out '%{http_code}' --data-binary "$sql" "$url")" || return 1
+  if [[ "$status" != 200 ]]; then
+    echo "Expected HTTP 200 for $user (got $status)" >&2
+    cat "$tmp/query-body" >&2
+    return 1
+  fi
+  cat "$tmp/query-body"
 }
 ready=0
 for attempt in $(seq 1 60); do
@@ -102,13 +110,22 @@ if [[ "$ready" != 1 ]]; then
   exit 1
 fi
 
-# Check the actual effective grants and a functioning database fixture.
+echo "PASS: writer authenticated as ntc_writer over verified TLS"
+# USAGE is an empty access-rights set; depending on the server formatter it
+# may be represented by no grant rows or the explicit USAGE statement.
 grants="$(query ntc_writer "$TEST_WRITER" 'SHOW GRANTS')"
-[[ "$grants" == 'GRANT USAGE ON *.* TO ntc_writer' || "$grants" == 'GRANT USAGE ON *.* TO `ntc_writer`' ]]
+case "$grants" in
+  ""|"GRANT USAGE ON *.* TO ntc_writer"|'GRANT USAGE ON *.* TO `ntc_writer`')
+    echo "PASS: SHOW GRANTS returned no effective table or administrative grants";;
+  *)
+    printf 'Unexpected grants for synthetic writer: %s\n' "$grants" >&2
+    exit 1;;
+esac
 query ntc_migrator "$TEST_MIGRATOR" 'CREATE DATABASE network_telemetry'
 query ntc_migrator "$TEST_MIGRATOR" 'CREATE TABLE network_telemetry.schema_migrations (version UInt16) ENGINE=MergeTree ORDER BY version'
 query ntc_migrator "$TEST_MIGRATOR" 'INSERT INTO network_telemetry.schema_migrations VALUES (1)'
 [[ "$(query ntc_migrator "$TEST_MIGRATOR" 'SELECT count() FROM network_telemetry.schema_migrations')" == 1 ]]
+echo "PASS: migrator created and verified the synthetic ledger row"
 
 # Require an authorization error, not merely an HTTP/authentication/table error.
 deny() {
