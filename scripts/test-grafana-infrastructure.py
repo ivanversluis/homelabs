@@ -49,10 +49,11 @@ assert pvc['spec']['resources']['requests']['storage'] == '2Gi'
 # Preserve file provisioning for non-dashboard resources and the signed plugin.
 env = {e['name']: e for e in container['env']}
 assert env['GF_PLUGINS_PREINSTALL']['value'] == 'volkovlabs-echarts-panel@7.3.0'
+assert env['GF_PLUGINS_PREINSTALL_SYNC']['value'] == 'grafana-clickhouse-datasource@4.26.0'
 assert not env.get('GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS')
 assert env['GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET'].get('valueFrom', {}).get('secretKeyRef')
 assert env['GRAFANA_DISCORD_WEBHOOK_URL'].get('valueFrom', {}).get('secretKeyRef')
-for name in ['config', 'datasources', 'alerting-contact-points', 'alerting-notification-policies',
+for name in ['config', 'alerting-contact-points', 'alerting-notification-policies',
              'alerting-rules-longhorn', 'alerting-rules-pvc', 'alerting-rules-node-resources',
              'alerting-rules-time-sync', 'alerting-rules-pihole']:
     cm = cms[volumes[name]['configMap']['name']]
@@ -60,9 +61,55 @@ for name in ['config', 'datasources', 'alerting-contact-points', 'alerting-notif
     assert mount['readOnly'] and mount['subPath'] in cm['data']
     if name.startswith('alerting-'):
         assert mount['mountPath'].startswith('/etc/grafana/provisioning/alerting/')
-datasources = yaml.safe_load(cms[volumes['datasources']['configMap']['name']]['data']['datasources.yaml'])['datasources']
+# Keep the original non-secret data sources and project only the ESO-managed
+# ClickHouse provisioning file. Missing ClickHouse credentials must not prevent
+# mounting Prometheus/Loki, and projected files must not replace each other.
+projection = volumes['datasources']['projected']
+assert projection['defaultMode'] == 0o440
+assert projection['sources'] == [
+    {'configMap': {'name': 'grafana-datasources',
+                   'items': [{'key': 'datasources.yaml', 'path': 'datasources.yaml'}]}},
+    {'secret': {'name': 'grafana-clickhouse-datasource', 'optional': True,
+                'items': [{'key': 'clickhouse.yaml', 'path': 'clickhouse.yaml'}]}},
+]
+mount = mounts['datasources']
+assert mount['readOnly'] and mount['mountPath'] == '/etc/grafana/provisioning/datasources'
+assert 'subPath' not in mount and 'subPathExpr' not in mount
+datasources = yaml.safe_load(cms['grafana-datasources']['data']['datasources.yaml'])['datasources']
 assert any(d['uid'] == 'prometheus' and d['url'] == 'http://prometheus:9090' for d in datasources)
 assert any(d['uid'] == 'loki' for d in datasources)
+assert not any(d['uid'] == 'clickhouse' for d in datasources)
+
+clickhouse_es = next(o for o in objects if o['kind'] == 'ExternalSecret'
+                     and o['metadata']['name'] == 'grafana-clickhouse-datasource')
+assert clickhouse_es['metadata']['namespace'] == 'observability'
+es_spec = clickhouse_es['spec']
+assert es_spec['secretStoreRef'] == {'name': 'vault-backend', 'kind': 'ClusterSecretStore'}
+assert es_spec['target']['name'] == 'grafana-clickhouse-datasource'
+assert es_spec['target']['creationPolicy'] == 'Owner'
+assert es_spec['data'] == [
+    {'secretKey': 'password', 'remoteRef': {
+        'key': 'services/telemetry/clickhouse/grafana', 'property': 'password'}},
+    {'secretKey': 'ca', 'remoteRef': {
+        'key': 'services/telemetry/clickhouse/grafana', 'property': 'ca'}},
+]
+template = es_spec['target']['template']['data']
+assert set(template) == {'clickhouse.yaml'}
+assert template['clickhouse.yaml'].count('{{ .password | toJson }}') == 1
+assert template['clickhouse.yaml'].count('{{ .ca | toJson }}') == 1
+synthetic = template['clickhouse.yaml'].replace('{{ .password | toJson }}', '"synthetic-password"')
+synthetic = synthetic.replace('{{ .ca | toJson }}', '"synthetic-ca"')
+clickhouse_sources = yaml.safe_load(synthetic)['datasources']
+assert len(clickhouse_sources) == 1
+clickhouse = clickhouse_sources[0]
+assert clickhouse['uid'] == 'clickhouse' and clickhouse['type'] == 'grafana-clickhouse-datasource'
+assert clickhouse['editable'] is False
+settings = clickhouse['jsonData']
+assert settings['username'] == 'grafana_reader' and settings['protocol'] == 'http'
+assert settings['host'] == 'clickhouse.network-telemetry.svc.cluster.local' and settings['port'] == 8443
+assert settings['secure'] is True and settings['tlsSkipVerify'] is False
+assert settings['tlsAuthWithCACert'] is True
+assert clickhouse['secureJsonData'] == {'password': 'synthetic-password', 'tlsCACert': 'synthetic-ca'}
 
 prometheus = read(BASE / 'prometheus/prometheus.yml')
 jobs = {j['job_name']: j for j in prometheus['scrape_configs']}
