@@ -10,11 +10,6 @@ variable "tunnel_id" {
   sensitive   = true
 }
 
-variable "app_name" {
-  description = "Display name of the application"
-  type        = string
-}
-
 variable "app_domain" {
   description = "Public hostname published by the tunnel (e.g., grafana.example.com)"
   type        = string
@@ -23,60 +18,6 @@ variable "app_domain" {
 variable "origin_service" {
   description = "Origin service URL used by the tunnel (e.g., http://grafana.observability.svc.cluster.local:3000)"
   type        = string
-}
-
-variable "team_name" {
-  description = "Cloudflare Zero Trust team name used for Access JWT validation at the tunnel"
-  type        = string
-  default     = ""
-}
-
-variable "create_access_application" {
-  description = "Whether to create a Zero Trust Access application and bind its AUD tag to the tunnel route"
-  type        = bool
-  default     = true
-}
-
-variable "session_duration" {
-  description = "Access application session duration"
-  type        = string
-  default     = "24h"
-}
-
-variable "auto_redirect_to_identity" {
-  description = "Automatically redirect users to the identity provider"
-  type        = bool
-  default     = false
-}
-
-variable "skip_interstitial" {
-  description = "Skip the Access interstitial page"
-  type        = bool
-  default     = true
-}
-
-variable "app_launcher_visible" {
-  description = "Show application in the Access app launcher"
-  type        = bool
-  default     = true
-}
-
-variable "logo_url" {
-  description = "Optional logo URL for the Access application"
-  type        = string
-  default     = null
-}
-
-variable "allowed_idps" {
-  description = "Optional list of allowed Cloudflare identity provider IDs"
-  type        = list(string)
-  default     = []
-}
-
-variable "policy_ids" {
-  description = "Empty list preserves dashboard-managed policies. A nonempty list authoritatively manages ALL attached policy UUIDs in precedence order. Switching ownership requires a state move; see the Semaphore migration runbook."
-  type        = list(string)
-  default     = []
 }
 
 variable "http_host_header" {
@@ -92,7 +33,11 @@ variable "fallback_service" {
 }
 
 variable "manage_tunnel_config" {
-  description = "Whether this module instance manages the tunnel config. Set to false when tunnel config is managed centrally (single root module pattern)."
+  description = "Legacy per-app tunnel writer is disabled; the deployments root owns the singleton."
   type        = bool
-  default     = true
+  default     = false
+  validation {
+    condition     = !var.manage_tunnel_config
+    error_message = "The shared tunnel configuration must be managed only by the deployments root."
+  }
 }
