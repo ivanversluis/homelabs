@@ -104,7 +104,7 @@ locals {
 
   # Apps published through the tunnel that had no DNS record on the current zone.
   # The other records were created in the Cloudflare dashboard and are not managed.
-  dns_missing_apps = toset(["bookmarks", "headlamp", "homebox", "portainer", "llm-gw", "mcp-gw", "fm-dev", "fm-staging", "fm-prod"])
+  dns_missing_apps = toset(["bookmarks", "headlamp", "homebox", "portainer", "llm-gw", "mcp-gw", "fm-dev", "fm-staging", "fm-prod", "pihole"])
 }
 
 resource "cloudflare_zero_trust_tunnel_cloudflared_config" "all_apps" {
