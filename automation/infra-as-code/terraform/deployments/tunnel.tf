@@ -44,6 +44,7 @@ locals {
     "stargate.${var.domain}"    = { service = "http://vaultwarden.vaultwarden.svc.cluster.local:80", group = "40-workloads" }
     "gatus.${var.domain}"       = { service = "http://kong-kong-proxy.kong.svc.cluster.local:80", group = "10-platform" }
     "auth.${var.domain}"        = { service = "http://authentik-server.identity.svc.cluster.local:9000", group = "30-services" }
+    "pihole.${var.domain}"      = { service = "http://pihole.pihole.svc.cluster.local:80", group = "30-services" }
 
     # Route only (no OIDC). Kong terminates TLS and enforces its own key auth on
     # these hosts; the old "ai" and "mcp" routes became llm-gw and mcp-gw.

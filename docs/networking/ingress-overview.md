@@ -30,11 +30,11 @@ Terraform is executed through **Semaphore UI**; it does not own the Kubernetes I
 | `00-edge` | Public DNS/certificate synthetic checks, not a separately owned hostname | 0 |
 | `10-platform` | `platform/`: observability, monitoring, storage | 3 |
 | `20-infra` | `infra/`: operations, GitOps control, secrets, automation | 5 |
-| `30-services` | `services/`: identity and shared API gateway | 3 |
+| `30-services` | `services/`: identity, DNS and shared API gateway | 4 |
 | `40-workloads` | `workloads/apps/`: end-user and application workloads | 11 |
 | `50-compute-synology` | Synology-specific checks (disabled until publicly published) | 0 |
 
-The declared public inventory comprises **22 hostnames**. Every row below has exactly one *primary* Gatus check and one Homepage link. The synthetic `cloudflare-domain` monitor separately rechecks `homepage` under `00-edge` for domain and certificate expiry.
+The declared public inventory comprises **23 hostnames**. Every row below has exactly one *primary* Gatus check and one Homepage link. The synthetic `cloudflare-domain` monitor separately rechecks `homepage` under `00-edge` for domain and certificate expiry.
 
 ## Declared public routes
 
@@ -53,6 +53,7 @@ The first column is the hostname **prefix**, not a complete address. The table's
 | `auth` | `30-services` | `http://authentik-server.identity.svc.cluster.local:9000` | `authentik` |
 | `llm-gw` | `30-services` | `https://kong-kong-proxy.kong.svc.cluster.local` | `llm-gateway` |
 | `mcp-gw` | `30-services` | `https://kong-kong-proxy.kong.svc.cluster.local` | `mcp-gateway` |
+| `pihole` | `30-services` | `http://pihole.pihole.svc.cluster.local:80` | `pihole-admin` |
 | `bookmarks` | `40-workloads` | `http://linkding.linkding.svc.cluster.local:9090` | `linkding` |
 | `fm-dev` | `40-workloads` | `http://fm-webui.firewall-manager-dev.svc.cluster.local` | `firewall-manager-dev` |
 | `fm-prod` | `40-workloads` | `http://fm-webui.firewall-manager-prod.svc.cluster.local` | `firewall-manager-prod` |
@@ -84,7 +85,7 @@ Other Kubernetes Ingress rules such as `homebox`, `homepage`, `openwebui`, `term
 
 ## Out-of-scope or unverified entries
 
-- **Pi-hole:** Homepage retains its existing `pihole` navigation link in the explicit **Unmanaged / verify** group. This host is not declared in `managed_apps` and has no Gatus public-route check. Its live DNS/ingress state needs independent verification before treating it as publicly exposed. Do not automatically publish an administrative DNS UI.
+- **Pi-hole access:** the declared tunnel route uses the ClusterIP HTTP service, not the DNS-only LAN LoadBalancer. DNS record ownership is unchanged. Before applying, verify the existing DNS record targets the intended tunnel and restrictive Cloudflare Access protection is in place; keep Pi-hole authentication enabled. The Gatus login-page probe checks origin content and may require an approved service-token configuration if Access blocks it. Do not weaken Access to make monitoring pass.
 - **Synology GitLab:** the `gitlab-synology` Gatus check remains **disabled**; there is no managed `gitlab` tunnel rule. Synology is outside the active EliteBoxes Flux root.
 - **Firewall Manager:** public `fm-dev`, `fm-staging` and `fm-prod` hosts point directly to their `fm-webui` Services. Separately, the Argo CD environment overlays still declare `fm-*.local` with IngressClass `public` and nginx annotations. This is **not** the declared public Cloudflare route. Do not switch these Ingress classes/hosts without checking the live ingress controller, DNS and Argo CD ApplicationSet.
 - **Existing Cloudflare rules:** `existing_ingress` deliberately retains pre-existing/hand-created hostnames and origins. Therefore the declared inventory **cannot prove** there are no stale rules, duplicates, incorrect origins, or additional exposed hosts live. The CI test is a Git-only contract, not a live Cloudflare audit.
@@ -94,7 +95,7 @@ Other Kubernetes Ingress rules such as `homebox`, `homepage`, `openwebui`, `term
 
 1. CI: `python3 scripts/validate-public-routes.py` checks every declared public host against its Gatus group, Homepage category and the exact origin and primary endpoint in this table.
 2. Render/validate Flux manifests with the repository's existing `kustomize-render` workflow. A group-only Gatus change should not replace its HelmRelease, PVC, Service or OAuth proxy.
-3. In Semaphore UI, review a **Terraform plan only** and stop if Cloudflare proposes unexpected changes to tunnel ingress order, origins, Access applications/policies or DNS records. This PR adds only unused `group` metadata to Terraform's local map; it is **not** an authorization to apply unrelated drift.
+3. In Semaphore UI, review a **Terraform plan only** and stop if Cloudflare proposes unexpected changes to tunnel ingress order, origins, Access applications/policies or DNS records. For a new missing route, expect only the intended ingress addition; do **not** apply unrelated drift.
 4. After merge and Flux reconciliation, confirm Gatus displays the `00-edge`, `10-platform`, `20-infra`, `30-services`, `40-workloads` groups, and Homepage navigation matches. Changing a Gatus endpoint's group changes its logical monitoring identity; older SQLite history for the previous group may remain under the old identity even though the PVC is preserved.
 5. For a **live** audit, compare Cloudflare's ordered tunnel ingress rules and DNS records with this table, and compare actual `kubectl get ingress -A` and `kubectl get svc -A` output. Do not paste unredacted hostnames, IPs or logs into GitHub.
 
