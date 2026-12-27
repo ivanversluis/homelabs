@@ -36,6 +36,15 @@ CATEGORIES = {
 }
 
 
+# Provider v2026.8.0 stores application IDs as slugs and entitlement IDs
+# as policy-binding-model UUIDs. Do not compare unlike identifiers.
+AK_KEYS = {
+    "providers/oauth2/": "pk",
+    "core/applications/": "slug",
+    "core/groups/": "pk",
+    "core/application_entitlements/": "pbm_uuid",
+}
+
 SAFE_STATUSES = frozenset("""response-too-large invalid-response unauthorized forbidden not-found rate-limited http-error request-failed missing-input invalid-endpoint https-required unsupported-inventory state-locked state-unstable unsupported-state api-error unstable-pagination incomplete-pagination pagination-unverified pagination-limit empty-ingress metadata-incomplete""".split())
 
 
@@ -197,6 +206,7 @@ def cf_list(path, token):
 
 
 def authentik_list(base, path, token):
+    field = AK_KEYS[path]
     rows = []
     seen = set()
     for page in range(1, 101):
@@ -208,8 +218,17 @@ def authentik_list(base, path, token):
         if not isinstance(batch, list) or not isinstance(pagination, dict):
             raise Unavailable("invalid-response")
         for item in batch:
-            key = item.get("pk") if isinstance(item, dict) else None
-            if not isinstance(key, (str, int)) or key in seen:
+            key = identity(item, field)
+            if key is None:
+                raise Unavailable("invalid-response")
+            # These relationship fields are required for per-app attribution.
+            if path == "core/applications/" and (
+                    identity(item, "pk") is None or "provider" not in item
+                    or (item["provider"] is not None and identity(item, "provider") is None)):
+                raise Unavailable("invalid-response")
+            if path == "core/application_entitlements/" and identity(item, "app") is None:
+                raise Unavailable("invalid-response")
+            if key in seen:
                 raise Unavailable("unstable-pagination")
             seen.add(key)
         rows.extend(batch)
@@ -226,8 +245,165 @@ def authentik_list(base, path, token):
     raise Unavailable("pagination-limit")
 
 
-def ids(rows):
-    return {str(r["id"]) for r in rows if isinstance(r.get("id"), (str, int))}
+def identity(row, field):
+    value = row.get(field) if isinstance(row, dict) else None
+    if type(value) in (str, int) and str(value):
+        return str(value)
+    return None
+
+
+def ids(rows, field="id"):
+    return {key for row in rows if (key := identity(row, field)) is not None}
+
+
+def module_resources(state, known_modules):
+    result = {}
+    for resource in state["resources"]:
+        match = re.match(r"^module\.([a-z0-9-]+)(?:\.|$)", resource.get("module", ""))
+        kind = resource.get("type")
+        if (resource.get("mode") == "managed" and match
+                and match[1] in known_modules and kind in CATEGORIES):
+            result.setdefault(match[1], {}).setdefault(kind, []).extend(
+                instance["attributes"] for instance in resource["instances"])
+    return result
+
+
+def oidc_declarations(deploy=DEPLOY):
+    """Map published alias to (module, Authentik slug), from tracked HCL only."""
+    result = {}
+    for file in sorted(deploy.glob("*/main.tf")):
+        text = file.read_text()
+        slug = re.search(r'\bapp_slug\s*=\s*"([a-z0-9-]+)"', text)
+        subdomain = re.search(r'\bsubdomain\s*=\s*"([a-z0-9-]+)"', text)
+        if not slug:
+            continue
+        if not subdomain and file.parent.name != "gatus":
+            raise Unavailable("unsupported-inventory")
+        alias = subdomain[1] if subdomain else "gatus"
+        if alias in result:
+            raise Unavailable("unsupported-inventory")
+        result[alias] = (file.parent.name, slug[1])
+    return result
+
+
+def ownership_counts(owned, live, field="id", all_live=None, all_owned=None):
+    """Only numeric counts. None means unavailable, not an empty inventory.
+
+    For relationship-scoped inventories show matches in scope, plus missing
+    state IDs in the full inventory when available (distinct from wrong scope).
+    """
+    state_ids = ids(owned) if owned is not None else set()
+    live_ids = ids(live, field) if live is not None else set()
+    fields = [
+        "state=" + (str(len(owned)) if owned is not None else "not-checked"),
+        "live=" + (str(len(live)) if live is not None else "not-checked"),
+    ]
+    if owned is not None and live is not None:
+        fields.extend(("matched=" + str(len(state_ids & live_ids)),
+                       "outside-state-scope=" + str(len(live_ids - state_ids))))
+        if all_owned is not None:
+            global_ids = ids(all_owned)
+            fields.extend(("external=" + str(len(live_ids - global_ids)),
+                           "other-module=" + str(len((live_ids & global_ids) - state_ids))))
+        if all_live is not None:
+            all_ids = ids(all_live, field)
+            fields.extend(("missing=" + str(len(state_ids - all_ids)),
+                           "other-scope=" + str(len((state_ids & all_ids) - live_ids))))
+    return ",".join(fields)
+
+
+def access_host_matches(row, host):
+    """Exact public hostname (including path-specific apps); not policy coverage."""
+    destinations = row.get("destinations")
+    if destinations:
+        values = [d.get("uri") for d in destinations
+                  if isinstance(d, dict) and d.get("type") == "public"]
+    else:
+        values = list(row.get("self_hosted_domains") or [])
+        values.append(row.get("domain"))
+    for value in values:
+        if not isinstance(value, str):
+            continue
+        # Cloudflare domain/URI may include a path or a scheme.
+        parsed = urlsplit(value if "://" in value else "//" + value)
+        if parsed.hostname and parsed.hostname.lower().rstrip(".") == host:
+            return True
+    return False
+
+
+def application_ownership(alias, host, declaration, scoped_state, state,
+                          ak_live, access_live, path, metadata, policy, vault_inventory=True):
+    """Build a redacted report for one repository-declared published alias."""
+    app_kind = "authentik_application"
+    oidc_kind = "authentik_provider_oauth2"
+    group_kind = "authentik_group"
+    ent_kind = "authentik_application_entitlement"
+    access_kind = "cloudflare_zero_trust_access_application"
+    if declaration:
+        module, slug = declaration
+        rows = scoped_state.get(module, {}) if scoped_state is not None else None
+        def owned(kind):
+            return rows.get(kind, []) if rows is not None else None
+        def globally_owned(kind):
+            return state.get(kind, []) if state is not None else None
+        applications = ak_live.get(app_kind)
+        app_live = ([r for r in applications if identity(r, "slug") == slug]
+                    if applications is not None else None)
+        providers = ak_live.get(oidc_kind)
+        entitlements = ak_live.get(ent_kind)
+        # Follow actual app relationships, not display-name guesses.
+        provider_ids = {v for r in (app_live or []) if (v := identity(r, "provider"))}
+        app_pks = ids(app_live or [], "pk")
+        provider_live = ([r for r in providers if identity(r, "pk") in provider_ids]
+                         if providers is not None and app_live is not None else None)
+        entitlement_live = ([r for r in entitlements if identity(r, "app") in app_pks]
+                            if entitlements is not None and app_live is not None else None)
+        groups = ak_live.get(group_kind)
+        group_owned = owned(group_kind)
+        # Groups are global; only state-declared group IDs can be attributed.
+        group_live = ([r for r in groups if identity(r, "pk") in ids(group_owned)]
+                      if groups is not None and group_owned is not None else None)
+        auth = ("authentik-app[" + ownership_counts(owned(app_kind), app_live, "slug", applications, globally_owned(app_kind))
+                + "] oidc[" + ownership_counts(owned(oidc_kind), provider_live, "pk", providers, globally_owned(oidc_kind))
+                + "] entitlements[" + ownership_counts(owned(ent_kind), entitlement_live, "pbm_uuid", entitlements, globally_owned(ent_kind))
+                + "] groups-state-scope[" + ownership_counts(group_owned, group_live, "pk", groups) + "]")
+        # A slug can survive recreation; flag UUID drift when both sides expose one.
+        if len(app_live or []) == 1 and len(owned(app_kind) or []) == 1:
+            state_uuid = identity(owned(app_kind)[0], "uuid")
+            live_uuid = identity(app_live[0], "pk")
+            if state_uuid and live_uuid and state_uuid != live_uuid:
+                auth += " application-uuid=changed"
+    else:
+        auth = "oidc=not-declared"
+    # Access is manual by design; check exact known hostname, plus module-owned
+    # state IDs so a stale hostname is not mistaken for external ownership.
+    access = ([r for r in access_live if access_host_matches(r, host)]
+              if access_live is not None and host is not None else None)
+    if state is None:
+        access_owned = None
+    else:
+        module_owned = (scoped_state or {}).get(declaration[0], {}).get(access_kind, []) if declaration else []
+        module_ids = ids(module_owned)
+        host_owned = [r for r in state.get(access_kind, [])
+                      if identity(r, "id") in module_ids or
+                      (host is not None and access_host_matches(r, host))]
+        access_owned = host_owned
+    access_report = ownership_counts(access_owned, access, "id", access_live,
+                                     state.get(access_kind, []) if state is not None else None)
+    if path:
+        secret = "not-checked" if state is None else (
+            "state-owned" if any(r.get("path") == "secret/" + path
+                                 for r in state.get("vault_generic_secret", []))
+            else "not-in-state")
+        expected_policy = "eso-read-" + path.replace("/", "-")
+        policy_state = "manual-review" if not declaration else ("not-checked" if state is None else (
+            "state-owned" if any(r.get("name") == expected_policy for r in state.get("vault_policy", []))
+            else "not-in-state"))
+        vault = ("vault-secret=" + secret + ",metadata=" + metadata
+                 + " eso-policy=" + policy_state + ",live=" + policy)
+    else:
+        vault = "vault=not-declared" if vault_inventory else "vault=not-checked"
+    return "Ownership " + alias + ": " + auth + " access-exact-host[" + access_report + "] " + vault
 
 
 def dns_status(host, wanted, records, state_records, target, zone):
@@ -306,17 +482,12 @@ def run():
     state_result = section("Terraform state", lambda: snapshot(STATE))
     state = section("Terraform resource inventory",
                     lambda: resources(state_result[0])) if state_result else None
+    scoped_state = section("Module ownership inventory", lambda: module_resources(
+        state_result[0], {p.parent.name for p in DEPLOY.glob("*/main.tf")})) if state is not None else None
     if state is not None:
         counts = Counter()
-        known_modules = {p.parent.name for p in DEPLOY.glob("*/main.tf")}
-        app_counts = {}
-        for resource in state_result[0]["resources"]:
-            match = re.match(r"^module\.([a-z0-9-]+)(?:\.|$)", resource.get("module", ""))
-            kind = CATEGORIES.get(resource.get("type"))
-            if resource.get("mode") == "managed" and match and match[1] in known_modules and kind:
-                app_counts.setdefault(match[1], Counter())[kind] += len(resource["instances"])
-        for alias, app_count in sorted(app_counts.items()):
-            # Module name is allowlisted by the tracked directory names.
+        for alias, app_resources in sorted((scoped_state or {}).items()):
+            app_count = {CATEGORIES[kind]: len(rows) for kind, rows in app_resources.items()}
             print("State module " + alias + ": " + ", ".join(
                 kind + "=" + str(count) for kind, count in sorted(app_count.items())))
         for kind, instances in state.items():
@@ -335,6 +506,8 @@ def run():
                 quote(env("TF_VAR_cloudflare_tunnel_id"), safe=""),
                 env("TF_VAR_domain").lower().rstrip("."))
 
+    access_live = None
+    domain = None
     cf = section("Cloudflare inputs", cf_inputs)
     if cf:
         token, account, zone, tunnel, domain = cf
@@ -380,11 +553,14 @@ def run():
             ("Access service tokens", "/access/service_tokens", "cloudflare_zero_trust_access_service_token"),
         ]:
             live = section(label, lambda: cf_list(prefix + suffix, token))
+            if kind == "cloudflare_zero_trust_access_application":
+                access_live = live
             if live is not None:
                 print(label + ": " + str(len(live)))
                 if state is not None:
                     print(label + " matched to state: " + str(len(ids(live) & ids(state.get(kind, [])))))
 
+    ak_live = {}
     ak = section("Authentik inputs", lambda: (
         endpoint(env("TF_VAR_authentik_url")), env("AUDIT_AUTHENTIK_TOKEN", "TF_VAR_authentik_token")))
     if ak:
@@ -396,14 +572,17 @@ def run():
             ("Entitlements", "core/application_entitlements/", "authentik_application_entitlement"),
         ]:
             live = section("Authentik " + label, lambda: authentik_list(base, path, token))
+            ak_live[kind] = live
             if live is not None:
                 print("Authentik " + label + ": " + str(len(live)))
                 if state is not None:
-                    live_ids = {str(r["pk"]) for r in live}
+                    live_ids = ids(live, AK_KEYS[path])
                     print("Authentik " + label + " matched to state: " +
                           str(len(live_ids & ids(state.get(kind, [])))))
 
     paths = section("Vault path inventory", vault_paths)
+    metadata_status = {}
+    policy_status = {}
     if paths is not None:
         print("Declared Vault paths: " + str(len(paths)))
         if state is not None:
@@ -431,8 +610,10 @@ def run():
                         return "deleted-or-destroyed" if version.get("destroyed") or version.get("deletion_time") else "present"
                     status = section("Vault " + alias + " metadata", metadata)
                     if status:
+                        metadata_status[alias] = status
                         print("Vault " + alias + " metadata: " + status)
                     if alias == "pihole":
+                        policy_status[alias] = "manual-review"
                         print("Vault pihole ESO policy: manual-review")
                         continue
                     name = "eso-read-" + path.replace("/", "-")
@@ -442,7 +623,20 @@ def run():
                             raise Unavailable("invalid-response")
                         return True
                     if section("Vault " + alias + " ESO policy", policy):
+                        policy_status[alias] = "present"
                         print("Vault " + alias + " ESO policy: present")
+    declarations = section("OIDC declaration inventory", oidc_declarations)
+    if inventory and declarations is not None:
+        def report_ownership():
+            for alias in sorted(apps):
+                declaration = declarations.get(alias)
+                slug = declaration[1] if declaration else alias
+                path = (paths or {}).get(slug)
+                print(application_ownership(alias, alias + "." + domain if domain else None,
+                      declaration, scoped_state, state, ak_live, access_live, path,
+                      metadata_status.get(slug, "not-checked"),
+                      policy_status.get(slug, "not-checked"), paths is not None))
+        section("Per-application ownership", report_ownership)
     if state_result:
         end = section("Final state check", lambda: snapshot(STATE))
         if end is None or end[1] != state_result[1]:
