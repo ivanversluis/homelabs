@@ -91,7 +91,136 @@ class AuditTests(unittest.TestCase):
         with patch.object(audit, "get_json", return_value={
             "results": [{"pk": "PRIVATE"}], "pagination": {"count": 1, "total_pages": 1}
         }):
-            self.assertEqual(len(audit.authentik_list("https://example.invalid", "test/", "PRIVATE")), 1)
+            self.assertEqual(len(audit.authentik_list("https://example.invalid", "core/groups/", "PRIVATE")), 1)
+
+    def test_authentik_endpoint_specific_ids(self):
+        def page(rows, total, pages):
+            return {"results": rows, "pagination": {"count": total, "total_pages": pages}}
+        apps = [{"slug": "example-app", "pk": "synthetic-uuid", "provider": 7}]
+        ent = [{"pbm_uuid": "synthetic-ent", "app": "synthetic-uuid"}]
+        for path, rows, key, expected in [
+            ("core/applications/", apps, "slug", {"example-app"}),
+            ("core/application_entitlements/", ent, "pbm_uuid", {"synthetic-ent"}),
+        ]:
+            with patch.object(audit, "get_json", return_value=page(rows, 1, 1)):
+                live = audit.authentik_list("https://example.invalid", path, "PRIVATE")
+                self.assertEqual(audit.ids(live, audit.AK_KEYS[path]), expected)
+                self.assertEqual(audit.ids(live, key) & audit.ids([{"id": next(iter(expected))}]), expected)
+        with patch.object(audit, "get_json", side_effect=[page(ent, 2, 2), page(ent, 2, 2)]):
+            with self.assertRaisesRegex(audit.Unavailable, "unstable-pagination"):
+                audit.authentik_list("https://example.invalid", "core/application_entitlements/", "PRIVATE")
+        with patch.object(audit, "get_json", return_value=page([{"pk": "wrong-field"}], 1, 1)):
+            with self.assertRaisesRegex(audit.Unavailable, "invalid-response"):
+                audit.authentik_list("https://example.invalid", "core/application_entitlements/", "PRIVATE")
+        with patch.object(audit, "get_json", return_value=page([{"slug": "example-app"}], 1, 1)):
+            with self.assertRaisesRegex(audit.Unavailable, "invalid-response"):
+                audit.authentik_list("https://example.invalid", "core/applications/", "PRIVATE")
+
+    def test_declaration_alias_mapping(self):
+        declared = audit.oidc_declarations()
+        self.assertEqual(declared["bookmarks"], ("linkding", "linkding"))
+        self.assertEqual(declared["storage"], ("longhorn", "longhorn"))
+        self.assertEqual(declared["stargate"], ("vaultwarden", "vaultwarden"))
+        self.assertEqual(declared["gatus"], ("gatus", "gatus"))
+        self.assertNotIn("pihole", declared)
+
+    def test_scoped_relationships_and_redaction(self):
+        app, provider, group, ent, access = (
+            "authentik_application", "authentik_provider_oauth2", "authentik_group",
+            "authentik_application_entitlement", "cloudflare_zero_trust_access_application")
+        owned = {
+            app: [{"id": "PRIVATE-SLUG", "uuid": "PRIVATE-OLD"}],
+            provider: [{"id": "1"}, {"id": "2"}],
+            group: [{"id": "PRIVATE-GROUP"}, {"id": "PRIVATE-GONE"}],
+            ent: [{"id": "PRIVATE-ENT"}, {"id": "PRIVATE-OTHER"}],
+            access: [{"id": "PRIVATE-ACCESS", "domain": "old.example.invalid"}],
+            "vault_generic_secret": [{"path": "secret/apps/PRIVATE-PATH"}],
+            "vault_policy": [{"name": "eso-read-apps-PRIVATE-PATH"}],
+        }
+        live = {
+            app: [{"slug": "PRIVATE-SLUG", "pk": "PRIVATE-NEW", "provider": 1}],
+            provider: [{"pk": 1}, {"pk": 2}],
+            group: [{"pk": "PRIVATE-GROUP"}, {"pk": "PRIVATE-UNRELATED"}],
+            ent: [{"pbm_uuid": "PRIVATE-ENT", "app": "PRIVATE-NEW"},
+                  {"pbm_uuid": "PRIVATE-OTHER", "app": "PRIVATE-UNRELATED"},
+                  {"pbm_uuid": "PRIVATE-EXTERNAL", "app": "PRIVATE-NEW"}],
+        }
+        access_live = [{"id": "PRIVATE-ACCESS", "domain": "old.example.invalid"},
+                       {"id": "PRIVATE-EXTERNAL", "destinations": [
+                           {"type": "public", "uri": "example.example.invalid/admin"}]}]
+        report = audit.application_ownership(
+            "example", "example.example.invalid", ("example", "PRIVATE-SLUG"),
+            {"example": owned}, owned, live, access_live, "apps/PRIVATE-PATH",
+            "present", "present")
+        self.assertIn("authentik-app[state=1,live=1,matched=1", report)
+        self.assertIn("oidc[state=2,live=1,matched=1,outside-state-scope=0,external=0,other-module=0,missing=0,other-scope=1]", report)
+        self.assertIn("entitlements[state=2,live=2,matched=1,outside-state-scope=1,external=1,other-module=0,missing=0,other-scope=1]", report)
+        self.assertIn("groups-state-scope[state=2,live=1,matched=1,outside-state-scope=0,missing=1,other-scope=0]", report)
+        self.assertIn("access-exact-host[state=1,live=1,matched=0,outside-state-scope=1,external=1,other-module=0,missing=0,other-scope=1]", report)
+        self.assertIn("application-uuid=changed", report)
+        self.assertIn("vault-secret=state-owned,metadata=present", report)
+        self.assertIn("eso-policy=state-owned,live=present", report)
+        self.assertNotIn("PRIVATE", report)
+        self.assertNotIn("example.invalid", report)
+
+    def test_global_ownership_other_module(self):
+        counts = audit.ownership_counts([{"id": "owned"}],
+            [{"slug": "owned"}, {"slug": "elsewhere"}, {"slug": "manual"}], "slug",
+            all_owned=[{"id": "owned"}, {"id": "elsewhere"}])
+        self.assertIn("external=1,other-module=1", counts)
+
+    def test_successful_run_uses_correct_aggregate_keys(self):
+        app = "authentik_application"
+        ent = "authentik_application_entitlement"
+        resources = [{"mode": "managed", "type": kind, "module": "module.gatus",
+                      "instances": [{"attributes": attrs}]} for kind, attrs in [
+            (app, {"id": "PRIVATE-SLUG", "uuid": "PRIVATE-UUID"}),
+            (ent, {"id": "PRIVATE-ENT"})]]
+        state = {"version": 4, "resources": resources}
+        env = {"TF_VAR_domain": "example.invalid", "TF_VAR_cloudflare_api_token": "PRIVATE",
+               "TF_VAR_cloudflare_account_id": "PRIVATE", "TF_VAR_cloudflare_zone_id": "PRIVATE",
+               "TF_VAR_cloudflare_tunnel_id": "PRIVATE", "TF_VAR_authentik_token": "PRIVATE",
+               "TF_VAR_authentik_url": "https://example.invalid", "AUDIT_VAULT_TOKEN": "PRIVATE",
+               "TF_VAR_vault_address": "https://example.invalid"}
+        def ak_list(base, path, token):
+            return {
+                "core/applications/": [{"slug": "PRIVATE-SLUG", "pk": "PRIVATE-UUID", "provider": None}],
+                "core/application_entitlements/": [{"pbm_uuid": "PRIVATE-ENT", "app": "PRIVATE-UUID"}],
+            }.get(path, [])
+        output = io.StringIO()
+        with patch.dict(audit.os.environ, env, clear=True), \
+             patch.object(audit, "snapshot", return_value=(state, b"hash")), \
+             patch.object(audit, "declared", return_value=({"gatus": ("http://example", False)}, set())), \
+             patch.object(audit, "oidc_declarations", return_value={"gatus": ("gatus", "PRIVATE-SLUG")}), \
+             patch.object(audit, "vault_paths", return_value={}), \
+             patch.object(audit, "cf_list", return_value=[]), \
+             patch.object(audit, "cf_get", return_value={"result": {"config": {"ingress": [{"service": "http_status:404"}]}}}), \
+             patch.object(audit, "authentik_list", side_effect=ak_list), redirect_stdout(output):
+            self.assertEqual(audit.run(), 0)
+        report = output.getvalue()
+        self.assertIn("Authentik Applications matched to state: 1", report)
+        self.assertIn("Authentik Entitlements matched to state: 1", report)
+        self.assertIn("Ownership gatus: authentik-app[state=1,live=1,matched=1", report)
+        self.assertNotIn("PRIVATE", report)
+        self.assertNotIn("example.invalid", report)
+
+    def test_unavailable_not_empty_and_no_oidc(self):
+        report = audit.application_ownership("example", "example.invalid", None,
+            None, None, {}, None, "services/example", "not-checked", "not-checked")
+        self.assertIn("oidc=not-declared", report)
+        self.assertIn("access-exact-host[state=not-checked,live=not-checked]", report)
+        self.assertIn("vault-secret=not-checked,metadata=not-checked", report)
+        self.assertIn("eso-policy=manual-review", report)
+
+    def test_access_scope_is_exact_and_public_only(self):
+        host = "app.example.invalid"
+        self.assertTrue(audit.access_host_matches({"domain": host + "/admin"}, host))
+        self.assertTrue(audit.access_host_matches({"self_hosted_domains": [host]}, host))
+        self.assertTrue(audit.access_host_matches({"destinations": [
+            {"type": "public", "uri": "https://" + host + "/admin"}]}, host))
+        self.assertFalse(audit.access_host_matches({"domain": "*.example.invalid"}, host))
+        self.assertFalse(audit.access_host_matches({"domain": host, "destinations": [
+            {"type": "private", "uri": host}]}, host))
 
     def test_no_sensitive_values_in_output(self):
         state = {"version":4,"resources":[{"mode":"managed","type":"cloudflare_dns_record",

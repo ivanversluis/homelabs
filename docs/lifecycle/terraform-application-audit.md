@@ -106,6 +106,52 @@ record; `import-candidate` as a matching record intended to be managed but
 not in state; `conflicting`, `state-conflict`, `missing-state-owned` and
 `duplicate` require review. The script does not import or remove anything.
 
+### Per-application ownership
+
+Each declared published alias now has an `Ownership` row, in addition to
+its existing route/DNS comparison. The report maps the alias to the OIDC
+module and application slug declared in the deployment HCL, rather than
+assuming the public alias and application slug are identical. The current
+Gatus standalone deployment is included.
+
+Authentik uses resource-specific identifiers: the Terraform application ID
+is the application slug, the entitlement ID is its policy-binding-model
+UUID (`pbm_uuid`), and providers/groups use their primary keys. Linked OIDC
+providers are located by the live application's provider reference;
+entitlements are located by the application primary key. A matching slug
+with a different recorded application UUID is reported as
+`application-uuid=changed`.
+
+For each relevant resource type the fixed fields mean:
+
+| Field | Meaning |
+| --- | --- |
+| `state` | Resources attributed to the application in the current state |
+| `live` | Live resources in the relevant relationship/hostname scope |
+| `matched` | IDs present in both scopes |
+| `outside-state-scope` | Live IDs not in the application's attributed state |
+| `external` | Live IDs not owned anywhere in this Terraform state, when global state is available |
+| `other-module` | Live IDs owned in state but outside the application's attributed state |
+| `missing` | Attributed state IDs absent from the complete live inventory |
+| `other-scope` | Attributed state IDs present live but outside this application's live scope |
+
+A failed API inventory or unavailable state is `not-checked`, not zero.
+The group scope is limited to the application's existing Terraform group
+IDs (groups are global); it cannot discover manually assigned groups or
+prove membership/policy bindings. Access counts use only exact public
+hostname matches, including path-specific and multi-destination apps, and
+module/hostname-attributed state IDs. Neither the presence nor absence of
+a matching Access application proves protection: wildcard, policy,
+override and other coverage must still be reviewed manually.
+
+Vault reports the declared secret path's state ownership and its optional
+live metadata status, plus the convention-based ESO policy's state
+ownership and optional live existence status. Pi-hole's ESO policy remains
+a manual review. `not-declared` indicates no corresponding declaration in
+the audited HCL/known ExternalSecret inventory, not proof that the app has
+no SSO or secrets. No live identities, hostnames, policy contents or
+secret values are printed.
+
 Exit 0 = all attempted and expected sections completed; findings may still
 require remediation. Exit 2 = incomplete coverage/error (including omitted
 Vault token); completed sections remain useful unless state changed. Rerun
