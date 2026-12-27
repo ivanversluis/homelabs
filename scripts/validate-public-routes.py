@@ -38,8 +38,8 @@ HOMEPAGE_GROUPS = {
 INTERNAL_HOSTS = {"api-gw": "30-services"}
 # The edge synthetic certificate/domain check intentionally duplicates Homepage.
 SYNTHETIC_ENDPOINTS = {"cloudflare-domain": ("homepage", "00-edge")}
-# Preserved from the previous Homepage. Not claimed to be published or reachable.
-UNMANAGED_HOMEPAGE_HOSTS = {"pihole"}
+# Explicit exceptions for legacy Homepage links not declared as public routes.
+UNMANAGED_HOMEPAGE_HOSTS = set()
 
 
 def tunnel_routes():

@@ -65,6 +65,11 @@ data:
             description: Kong MCP gateway health endpoint
             icon: kong.png
 
+        - Pi-hole:
+            href: "https://pihole.${DOMAIN}/admin/"
+            description: Shared DNS service administration
+            icon: pi-hole.png
+
     - Workloads:
         - Open WebUI:
             href: "https://openwebui.${DOMAIN}"
@@ -110,14 +115,6 @@ data:
             href: "https://fm-prod.${DOMAIN}"
             description: Firewall Manager production environment
             icon: mdi-firewall
-
-    # Retained for navigation, but not a declared/public Terraform tunnel host.
-    # Do not treat this legacy link as publicly reachable without live verification.
-    - Unmanaged / verify:
-        - Pi-hole:
-            href: "https://pihole.${DOMAIN}/admin"
-            description: Legacy DNS link; not in managed Cloudflare Tunnel inventory
-            icon: pi-hole.png
 
   widgets.yaml: |
     - greeting:
