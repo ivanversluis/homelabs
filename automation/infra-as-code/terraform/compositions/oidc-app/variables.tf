@@ -98,7 +98,7 @@ variable "cloudflare_tunnel_id" {
 }
 
 variable "cloudflare_team_name" {
-  description = "Cloudflare Zero Trust team name for Access JWT validation at the tunnel"
+  description = "Legacy input retained for existing deployment callers; Access is manual."
   type        = string
   sensitive   = true
 }
@@ -108,64 +108,20 @@ variable "cf_origin_service" {
   type        = string
 }
 
-variable "cf_create_access_application" {
-  description = "Whether to create a Cloudflare Access application and bind it to the tunnel route"
-  type        = bool
-  default     = true
-}
-
-variable "cf_session_duration" {
-  description = "Cloudflare Access session duration"
-  type        = string
-  default     = "24h"
-}
-
-variable "cf_auto_redirect" {
-  description = "Auto-redirect to identity provider"
-  type        = bool
-  default     = false
-}
-
-variable "cf_skip_interstitial" {
-  description = "Skip the Access interstitial page"
-  type        = bool
-  default     = true
-}
-
-variable "cf_app_launcher_visible" {
-  description = "Show in Cloudflare App Launcher"
-  type        = bool
-  default     = true
-}
-
-variable "cf_logo_url" {
-  description = "Application logo URL"
-  type        = string
-  default     = null
-}
-
-variable "cf_allowed_idps" {
-  description = "List of allowed identity provider IDs in Cloudflare Access"
-  type        = list(string)
-  default     = []
-}
-
 variable "cf_http_host_header" {
   description = "Optional Host header override sent by cloudflared to the origin service"
   type        = string
   default     = ""
 }
 
-variable "cf_access_policy_ids" {
-  description = "List of existing Cloudflare Access policy UUIDs to attach to the Access application (in precedence order)"
-  type        = list(string)
-  default     = []
-}
-
 variable "cf_manage_tunnel_config" {
-  description = "Whether to manage the Cloudflare tunnel config from this module instance. Set to false when using a single root module that manages tunnel config centrally."
+  description = "Legacy per-app tunnel writer is disabled; the deployments root owns the singleton."
   type        = bool
-  default     = true
+  default     = false
+  validation {
+    condition     = !var.cf_manage_tunnel_config
+    error_message = "The shared tunnel configuration must be managed only by the deployments root."
+  }
 }
 variable "grant_types" {
   description = "OAuth2 grant types supported by the provider"

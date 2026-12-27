@@ -49,7 +49,7 @@ jobs:
         run: |
           terraform fmt -check -recursive automation/infra-as-code/terraform/modules/cloudflare-published-app
           terraform fmt -check -recursive automation/infra-as-code/terraform/modules/authentik-oidc
-      - name: Mock Cloudflare policy ownership and update behavior
+      - name: Mock manual Access boundary and singleton-writer guard
         working-directory: automation/infra-as-code/terraform/modules/cloudflare-published-app
         run: |
           # The standalone module requires only the Cloudflare provider, while
@@ -63,6 +63,7 @@ jobs:
       - name: Test restart gate and Authentik environment handling
         run: |
           bash -n automation/infra-as-code/terraform/bootstrap/refresh-semaphore-env.sh
+          bash -n automation/infra-as-code/terraform/bootstrap/terraform-access-detach.sh
           python3 -m unittest discover -s automation/infra-as-code/terraform/bootstrap/tests -v
           python3 -m unittest discover -s automation/infra-as-code/terraform/modules/authentik-oidc/tests -v
       - name: Test inactive n8n workflow logic and reproducible export

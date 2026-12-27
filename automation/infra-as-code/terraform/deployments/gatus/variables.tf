@@ -48,15 +48,3 @@ variable "gatus_gitlab_monitor_token" {
   sensitive   = true
   default     = ""
 }
-
-variable "create_cloudflare_access_service_token" {
-  description = "Create a Cloudflare Access service token for Gatus synthetic checks"
-  type        = bool
-  default     = false
-}
-
-variable "cloudflare_access_service_token_duration" {
-  description = "Validity duration for the Gatus Cloudflare Access service token"
-  type        = string
-  default     = "8760h"
-}
