@@ -455,13 +455,15 @@ See the [official device flow guide](https://docs.goauthentik.io/add-secure-apps
 
 Before converting the local kubeconfig, confirm discovery advertises a
 device authorization endpoint over HTTPS. On the SSH VM, with the original
-CLI kubeconfig created above:
+CLI kubeconfig created above. Use `kubectl config view -o json` to normalize
+the file: kubectl writes YAML even when the file has a .json suffix.
 
 ~~~bash
 NEW="$HOME/.kube/kubernetes-cli-oidc.json"
-CLI_ISSUER=$(jq -er '.users[] | select(.name=="kubernetes-cli-oidc") |
-  .user.exec.args[] | select(startswith("--oidc-issuer-url=")) |
-  ltrimstr("--oidc-issuer-url=")' "$NEW")
+CLI_ISSUER=$(kubectl --kubeconfig="$NEW" config view -o json |
+  jq -er '.users[] | select(.name=="kubernetes-cli-oidc") |
+    .user.exec.args[] | select(startswith("--oidc-issuer-url=")) |
+    ltrimstr("--oidc-issuer-url=")') &&
 curl -fsS --connect-timeout 5 --max-time 15 \
   "${CLI_ISSUER%/}/.well-known/openid-configuration" |
   jq -e '{issuer,device_authorization_endpoint} |
@@ -481,6 +483,7 @@ DEV="$HOME/.kube/kubernetes-cli-device.json"
   test ! -e "$DEV"
   TMP=$(mktemp "$HOME/.kube/device-config.XXXXXX")
   trap 'rm -f "$TMP"' EXIT
+  kubectl --kubeconfig="$NEW" config view --raw --flatten -o json |
   jq -e --arg cache "$HOME/.kube/cache/oidc-login-device" '
     if any(.users[]; .name == "kubernetes-cli-oidc" and (.user.exec.args | type == "array"))
     then .users |= map(
@@ -494,7 +497,7 @@ DEV="$HOME/.kube/kubernetes-cli-device.json"
         )
       else . end
     )
-    else error("Expected CLI exec credentials") end' "$NEW" > "$TMP"
+    else error("Expected CLI exec credentials") end' > "$TMP"
   mv "$TMP" "$DEV"
 )
 kubectl --kubeconfig="$DEV" auth whoami
