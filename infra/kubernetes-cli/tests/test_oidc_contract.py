@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import socket
+import time
 import tempfile
 import unittest
 
@@ -70,9 +72,69 @@ class OidcContract(unittest.TestCase):
         self.assertEqual(headlamp["claimMappings"]["groups"], {"claim": "groups", "prefix": ""})
         self.assertEqual(cli["claimMappings"]["groups"], {"claim": "groups", "prefix": "oidc:kubernetes-cli:"})
         self.assertEqual(cli["claimMappings"]["uid"], {"claim": "sub"})
-        self.assertIn("Kubernetes CLI Admins", cli["claimValidationRules"][0]["expression"])
-        self.assertIn("Kubernetes CLI Viewers", cli["claimValidationRules"][0]["expression"])
+        self.assertNotIn("claimValidationRules", cli)
+        self.assertIn({
+            "expression": "user.groups.exists(g, g == 'oidc:kubernetes-cli:Kubernetes CLI Admins' || g == 'oidc:kubernetes-cli:Kubernetes CLI Viewers')",
+            "message": "Kubernetes CLI group required",
+        }, cli["userValidationRules"])
         self.assertIn("oidc:kubernetes-cli:", headlamp["userValidationRules"][1]["expression"])
+
+
+    @unittest.skipUnless(os.environ.get("KUBE_APISERVER_BINARY"), "requires verified kube-apiserver binary")
+    def test_runtime_cel_compilation(self):
+        # A standalone process with synthetic loopback issuers and no working
+        # etcd. OIDC initialization is reached only after strict config/CEL
+        # validation; this is a compilation test, not a readiness test.
+        binary = str(Path(os.environ["KUBE_APISERVER_BINARY"]).resolve(strict=True))
+        result = render(headlamp="https://127.0.0.1:1/application/o/headlamp/",
+                        cli="https://127.0.0.1:1/application/o/kubernetes-cli/")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            config = folder / "authentication.json"
+            config.write_text(result.stdout)
+            key = folder / "sa.key"
+            subprocess.run(["openssl", "genrsa", "-out", str(key), "2048"],
+                           check=True, capture_output=True)
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1", 0))
+                port = sock.getsockname()[1]
+            args = [
+                binary, "--authentication-config=" + str(config),
+                "--etcd-servers=http://127.0.0.1:1",
+                "--bind-address=127.0.0.1", "--advertise-address=127.0.0.1",
+                "--secure-port=" + str(port), "--cert-dir=" + str(folder / "certs"),
+                "--service-account-issuer=https://kubernetes.default.svc.cluster.local",
+                "--service-account-signing-key-file=" + str(key),
+                "--service-account-key-file=" + str(key),
+                "--service-cluster-ip-range=10.96.0.0/12",
+                "--authorization-mode=Node,RBAC", "--anonymous-auth=false",
+                "--endpoint-reconciler-type=none",
+            ]
+            env = {**os.environ, "NO_PROXY": "127.0.0.1,localhost",
+                   "no_proxy": "127.0.0.1,localhost", "GOMAXPROCS": "2"}
+            log = folder / "api.log"
+            with log.open("wb") as stream:
+                proc = subprocess.Popen(args, stdout=stream, stderr=subprocess.STDOUT, env=env)
+                try:
+                    deadline = time.monotonic() + 20
+                    while time.monotonic() < deadline:
+                        output = log.read_text(errors="replace")
+                        self.assertNotIn("invalid authentication configuration", output)
+                        if "oidc authenticator: initializing plugin" in output:
+                            break
+                        if proc.poll() is not None:
+                            self.fail(output)
+                        time.sleep(0.1)
+                    else:
+                        self.fail("OIDC initialization not reached:\n" + log.read_text(errors="replace"))
+                finally:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait()
 
     def test_reject_invalid_issuer_or_client(self):
         for args in [
