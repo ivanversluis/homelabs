@@ -39,11 +39,24 @@ def plan(volume, target, backups, replicas, nodes, snapshots, engines, now):
     fresh = False
     for b in backups:
         s = b.get("status", {})
-        if s.get("volumeName") != name:
+        # Longhorn v1.12.1 sets backup-volume at creation; status.volumeName
+        # may not exist until the remote backup has been inspected.
+        labels = b.get("metadata", {}).get("labels") or {}
+        owner = labels.get("backup-volume")
+        reported = s.get("volumeName")
+        terminal = s.get("state") in ("Completed", "Error")
+        if not owner or (reported and owner != reported):
+            # Unknown or inconsistent ownership must never hide an active
+            # backup, nor provide proof of a completed backup.
+            if not terminal or name in (owner, reported):
+                raise ValueError("backup ownership unknown or inconsistent")
             continue
-        if s.get("state") not in ("Completed", "Error"):
-            raise ValueError("backup still active or state unknown")
-        if s.get("state") == "Completed" and s.get("progress") == 100:
+        if owner != name:
+            continue
+        if not terminal or b.get("metadata", {}).get("deletionTimestamp"):
+            raise ValueError("backup still active, deleting or state unknown")
+        if (s.get("state") == "Completed" and s.get("progress") == 100
+                and reported == name and labels.get("backup-target") == "default"):
             completed.add(s["snapshotName"])
             age = now - timestamp(s["backupCreatedAt"])
             fresh |= 0 <= age <= MAX_AGE
@@ -88,22 +101,32 @@ def plan(volume, target, backups, replicas, nodes, snapshots, engines, now):
     return None
 
 
+def current_candidate(name):
+    volume = get("volumes.longhorn.io", name)
+    target = get("backuptargets.longhorn.io", "default")
+    replicas = get("replicas.longhorn.io")["items"]
+    nodes = get("nodes.longhorn.io")["items"]
+    snapshots = get("snapshots.longhorn.io")["items"]
+    engines = get("engines.longhorn.io")["items"]
+    # Read backup activity last to narrow the preflight/delete race.
+    backups = get("backups.longhorn.io")["items"]
+    return plan(volume, target, backups, replicas, nodes, snapshots, engines,
+                dt.datetime.now(dt.timezone.utc).timestamp())
+
+
 def main():
     pv = json.loads(kubectl("-n", "observability", "get", "pvc", "prometheus-data", "-o", "json"))
     name = pv["spec"]["volumeName"]
     if not name or pv["status"]["phase"] != "Bound":
         raise ValueError("Prometheus PVC must be bound")
-    volume = get("volumes.longhorn.io", name)
-    candidate = plan(volume, get("backuptargets.longhorn.io", "default"),
-                     get("backups.longhorn.io")["items"],
-                     get("replicas.longhorn.io")["items"], get("nodes.longhorn.io")["items"],
-                     get("snapshots.longhorn.io")["items"], get("engines.longhorn.io")["items"],
-                     dt.datetime.now(dt.timezone.utc).timestamp())
+    candidate = current_candidate(name)
     if not candidate:
         print("No eligible obsolete backup snapshot")
     elif os.getenv("STORAGE_LIFECYCLE_APPLY") == "true":
-        # Recheck association and UID immediately before deleting; never delete a
-        # backup CR or raw image. One deletion per run; no finalizer manipulation.
+        # Repeat all checks immediately before deleting, including backup
+        # activity. This is not an atomic lock against concurrent backup jobs.
+        if current_candidate(name) != candidate:
+            raise ValueError("candidate changed since preflight")
         snapshot = get("snapshots.longhorn.io", candidate)
         if snapshot["spec"]["volume"] != name or snapshot["metadata"].get("deletionTimestamp"):
             raise ValueError("candidate changed since preflight")
