@@ -44,3 +44,50 @@ spec:
     - default
   labels:
     schedule: monthly
+
+---
+# Opt-in only. Preserve the default backup group when adding this group.
+# Activate after successful backup verification and capacity preflight.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: prometheus-snapshot-cleanup
+  namespace: longhorn-system
+spec:
+  task: snapshot-cleanup
+  cron: "0 12 * * *"
+  retain: 0
+  concurrency: 1
+  groups:
+    - prometheus-maintenance
+  labels:
+    schedule: daily
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: prometheus-filesystem-trim
+  namespace: longhorn-system
+spec:
+  task: filesystem-trim
+  cron: "0 14 * * 2"
+  retain: 1
+  concurrency: 1
+  groups:
+    - prometheus-maintenance
+  labels:
+    schedule: weekly
+---
+# Configuration-only system backup; volume backups retain their separate policy.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: system-configuration-monthly
+  namespace: longhorn-system
+spec:
+  task: system-backup
+  cron: "0 12 2 * *"
+  retain: 2
+  concurrency: 1
+  parameters:
+    volume-backup-policy: disabled
