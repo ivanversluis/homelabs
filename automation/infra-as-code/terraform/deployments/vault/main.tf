@@ -15,7 +15,11 @@ module "oidc" {
     "Vault Admins"  = "Vault KV administrators"
     "Vault Readers" = "Vault KV readers"
   }
-  entitlements               = {}
+  entitlements = {
+    "Vault Platform Operator" = "Time-limited operational inspection"
+    "Vault Platform Admin"    = "Time-limited high-trust platform administration"
+  }
+  # Entitlements only: no permanent user/group grants.
   bind_groups_to_application = true
   grant_types                = ["authorization_code", "refresh_token"]
 
