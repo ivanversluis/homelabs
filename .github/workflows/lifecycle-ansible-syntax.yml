@@ -41,10 +41,23 @@ jobs:
         with:
           python-version: "3.14"
 
-      - name: Install Ansible
+      - name: Install Ansible Core
+        run: python -m pip install --disable-pip-version-check "ansible-core>=2.18,<2.21"
+
+      # These playbooks use only ansible-core builtins; validate them even when
+      # the external Galaxy service is unavailable. The full suite below
+      # continues to require all existing collections.
+      - name: Syntax-check Kubernetes OIDC playbooks
+        working-directory: automation/ansible
         run: |
-          python -m pip install --disable-pip-version-check "ansible-core>=2.18,<2.21"
-          ansible-galaxy collection install -r automation/ansible/requirements.yml
+          ansible-playbook --syntax-check playbooks/102-kubernetes-oidc-inventory.yml
+          ansible-playbook --syntax-check playbooks/103-kubernetes-oidc-configure.yml
+
+      - name: Test Kubernetes OIDC lifecycle and VM access policy
+        run: python scripts/lifecycle/tests/kubernetes-oidc.py
+
+      - name: Install required Ansible collections
+        run: ansible-galaxy collection install -r automation/ansible/requirements.yml
 
       - name: Syntax-check all Ansible playbooks
         working-directory: automation/ansible
@@ -97,5 +110,3 @@ jobs:
           python scripts/lifecycle/tests/firmware.py
           python scripts/lifecycle/tests/firmware-transport.py
 
-      - name: Test Kubernetes OIDC lifecycle and VM access policy
-        run: python scripts/lifecycle/tests/kubernetes-oidc.py
