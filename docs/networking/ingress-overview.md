@@ -30,11 +30,11 @@ Terraform is executed through **Semaphore UI**; it does not own the Kubernetes I
 | `00-edge` | Public DNS/certificate synthetic checks, not a separately owned hostname | 0 |
 | `10-platform` | `platform/`: observability, monitoring, storage | 3 |
 | `20-infra` | `infra/`: operations, GitOps control, secrets, automation | 5 |
-| `30-services` | `services/`: identity and shared API gateway | 3 |
+| `30-services` | `services/`: identity, DNS and shared API gateway | 4 |
 | `40-workloads` | `workloads/apps/`: end-user and application workloads | 11 |
 | `50-compute-synology` | Synology-specific checks (disabled until publicly published) | 0 |
 
-The declared public inventory comprises **22 hostnames**. Every row below has exactly one *primary* Gatus check and one Homepage link. The synthetic `cloudflare-domain` monitor separately rechecks `homepage` under `00-edge` for domain and certificate expiry.
+The declared public inventory comprises **23 hostnames**. Every row below has exactly one *primary* Gatus check and one Homepage link. The synthetic `cloudflare-domain` monitor separately rechecks `homepage` under `00-edge` for domain and certificate expiry.
 
 ## Declared public routes
 
@@ -53,6 +53,7 @@ The first column is the hostname **prefix**, not a complete address. The table's
 | `auth` | `30-services` | `http://authentik-server.identity.svc.cluster.local:9000` | `authentik` |
 | `llm-gw` | `30-services` | `https://kong-kong-proxy.kong.svc.cluster.local` | `llm-gateway` |
 | `mcp-gw` | `30-services` | `https://kong-kong-proxy.kong.svc.cluster.local` | `mcp-gateway` |
+| `pihole` | `30-services` | `http://pihole.pihole.svc.cluster.local:80` | `pihole-admin` |
 | `bookmarks` | `40-workloads` | `http://linkding.linkding.svc.cluster.local:9090` | `linkding` |
 | `fm-dev` | `40-workloads` | `http://fm-webui.firewall-manager-dev.svc.cluster.local` | `firewall-manager-dev` |
 | `fm-prod` | `40-workloads` | `http://fm-webui.firewall-manager-prod.svc.cluster.local` | `firewall-manager-prod` |
@@ -84,7 +85,7 @@ Other Kubernetes Ingress rules such as `homebox`, `homepage`, `openwebui`, `term
 
 ## Out-of-scope or unverified entries
 
-- **Pi-hole:** Homepage retains its existing `pihole` navigation link in the explicit **Unmanaged / verify** group. This host is not declared in `managed_apps` and has no Gatus public-route check. Its live DNS/ingress state needs independent verification before treating it as publicly exposed. Do not automatically publish an administrative DNS UI.
+- **Pi-hole access:** the declared tunnel route uses the ClusterIP HTTP service, not the DNS-only LAN LoadBalancer. The Pi-hole proxied CNAME is declared in `dns_missing_apps`. Before applying, verify there is no conflicting DNS record; if a matching record already exists, import it into the Terraform state rather than attempting to create a duplicate. Confirm restrictive Cloudflare Access protection is in place and keep Pi-hole authentication enabled. The Gatus login-page probe checks origin content and may require an approved service-token configuration if Access blocks it. Do not weaken Access to make monitoring pass.
 - **Synology GitLab:** the `gitlab-synology` Gatus check remains **disabled**; there is no managed `gitlab` tunnel rule. Synology is outside the active EliteBoxes Flux root.
 - **Firewall Manager:** public `fm-dev`, `fm-staging` and `fm-prod` hosts point directly to their `fm-webui` Services. Separately, the Argo CD environment overlays still declare `fm-*.local` with IngressClass `public` and nginx annotations. This is **not** the declared public Cloudflare route. Do not switch these Ingress classes/hosts without checking the live ingress controller, DNS and Argo CD ApplicationSet.
 - **Existing Cloudflare rules:** `existing_ingress` deliberately retains pre-existing/hand-created hostnames and origins. Therefore the declared inventory **cannot prove** there are no stale rules, duplicates, incorrect origins, or additional exposed hosts live. The CI test is a Git-only contract, not a live Cloudflare audit.
@@ -94,8 +95,56 @@ Other Kubernetes Ingress rules such as `homebox`, `homepage`, `openwebui`, `term
 
 1. CI: `python3 scripts/validate-public-routes.py` checks every declared public host against its Gatus group, Homepage category and the exact origin and primary endpoint in this table.
 2. Render/validate Flux manifests with the repository's existing `kustomize-render` workflow. A group-only Gatus change should not replace its HelmRelease, PVC, Service or OAuth proxy.
-3. In Semaphore UI, review a **Terraform plan only** and stop if Cloudflare proposes unexpected changes to tunnel ingress order, origins, Access applications/policies or DNS records. This PR adds only unused `group` metadata to Terraform's local map; it is **not** an authorization to apply unrelated drift.
+3. In Semaphore UI, review a **Terraform plan only** and stop if Cloudflare proposes unexpected changes to tunnel ingress order, origins, Access applications/policies or DNS records. For a new missing route, expect only the intended ingress addition; do **not** apply unrelated drift.
 4. After merge and Flux reconciliation, confirm Gatus displays the `00-edge`, `10-platform`, `20-infra`, `30-services`, `40-workloads` groups, and Homepage navigation matches. Changing a Gatus endpoint's group changes its logical monitoring identity; older SQLite history for the previous group may remain under the old identity even though the PVC is preserved.
 5. For a **live** audit, compare Cloudflare's ordered tunnel ingress rules and DNS records with this table, and compare actual `kubectl get ingress -A` and `kubectl get svc -A` output. Do not paste unredacted hostnames, IPs or logs into GitHub.
 
 These steps validate declared state safely. They do not claim to have probed live endpoints, credentials, TLS, or live Cloudflare configuration.
+
+
+## Service hostname contract (Argo CD pilot, #361)
+
+[service-hostnames.json](service-hostnames.json) is the versioned, non-secret
+contract for the Argo CD hostname, issuer and callback/probe paths. Infrastructure
+maintainers own changes to it. The Terraform managed_apps map remains the
+authoritative public tunnel inventory; the contract does not own Cloudflare
+Access or override Flux/Terraform state. The private domain remains a runtime
+input to both systems, never a contract field.
+
+The existing public-routes consistency workflow now also verifies the Argo CD
+HelmRelease global domain, URL and issuer, Terraform module domain/slug/subdomain
+and redirect, tunnel routes, Gatus probe, Homepage link, Authentik repair script,
+OIDC callback inventory and tunnel validation script against the contract. It
+runs without credentials. Other services continue to use the existing public
+route guard until deliberately added to the contract; no auto-generation or
+live hostname change is introduced.
+
+To propose a hostname change:
+
+1. Update the contract and every reported consumer together; keep the private
+   domain as a Flux substitution or Terraform input. Review the rendered
+   resources with a synthetic domain and run the two guards and regression tests.
+2. Run Terraform validation and a private read-only plan; verify expected
+   routes and strict Authentik redirects. Reject unrelated changes, including
+   dashboard-managed Access policy edits. Do not publish plans or URLs.
+3. In a maintenance window, preserve the old route and callback while adding
+   the new ones where supported. Verify DNS, TLS, OIDC discovery, login/callback,
+   Gatus and Homepage with the existing validation scripts. The repair script
+   writes provider settings; do not run it during a read-only check.
+4. Remove the old route and callback only after verification and a rollback
+   window. Roll back each consumer to its previous Git revision and re-establish
+   its previous redirect/route if needed; keep the previous entry available until
+   the old login path is proven. Reconcile through the existing GitOps owners.
+
+Static checks (no live apply):
+
+```bash
+python3 scripts/validate-public-routes.py
+python3 scripts/validate-service-hostnames.py
+python3 scripts/tests/test-validate-service-hostnames.py
+```
+
+A passing static check establishes agreement of tracked declarations, not
+equality of private runtime domain inputs, successful OIDC login, or live
+Cloudflare configuration. These remain explicit operator checks before closing
+the migration issue.

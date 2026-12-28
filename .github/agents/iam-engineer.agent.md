@@ -208,7 +208,7 @@ make iam validate-oidc
 - **`email_verified: False` in managed email scope (CRITICAL)**: Authentik's built-in `email` scope mapping hardcodes `"email_verified": False`. Apps that check this claim (Vaultwarden, some OIDC libs) will reject the login with "You need to verify your email with your provider". **This is fixed globally** — the `authentik_property_mapping_provider_scope.email_verified_fix` resource in `deployments/main.tf` manages the expression and sets it to `True`. If this error recurs after an Authentik upgrade (which may reset managed mappings), run `terraform apply` in `deployments/` to reapply. Verify: `curl -s -H "Authorization: Bearer $AUTHENTIK_TOKEN" "$AUTHENTIK_URL/api/v3/propertymappings/provider/scope/?ordering=name" | python3 -c "import sys,json; [print(p['name'],p['expression'][:60]) for p in json.load(sys.stdin)['results'] if 'email' in p['scope_name']]"`.
 - **`offline_access` scope required for session persistence (CRITICAL)**: Without the `offline_access` scope, Authentik does not issue a refresh token. Vaultwarden (and other apps) will silently drop the user's session when the access token expires (default: 5 min), logging them out and showing "Unable to refresh login credentials: Access token is close to expiration but we have no refresh token". Fix: add `offline_access` to `SSO_SCOPES` in the app's deployment env var AND add `goauthentik.io/providers/oauth2/scope-offline_access` to `scope_mapping_names` in the Terraform deployment. Also increase `access_token_validity` from `minutes=5` to `hours=1` so intermediate token expiry is not hit between refreshes. The browser symptom is a `400 Bad Request` to `/identity/connect/token` with `grant_type=refresh_token`.
 - **Redirect URIs cleared on Authentik upgrade (CRITICAL)**: Authentik upgrades (especially from 2025.x → 2026.x) may clear the `redirect_uris` field in all OAuth2 providers. Terraform state retains the correct values (marked as `sensitive value`) so `terraform plan` shows no changes — but live Authentik has empty redirect URIs, causing `Redirect URI Error` on every app. Symptom: redirect loop or explicit "Redirect URI Error" page in Authentik. Fix: API PATCH all affected providers directly. `redirect_uris` is the API field name (not `allowed_redirect_uris`). Batch fix script: `curl -X PATCH "$AURL/api/v3/providers/oauth2/<id>/" -H "Authorization: Bearer $ATOK" -H "Content-Type: application/json" -d '{"redirect_uris": [{"matching_mode": "strict", "url": "https://<app>.<domain>/..."}]}'`. After patching, verify: `curl -s "$AURL/api/v3/providers/oauth2/<id>/" | python3 -c "import json,sys; d=json.load(sys.stdin); print([u['url'] for u in d.get('redirect_uris',[])])"`.
-- **Kong OSS does not have `openid-connect` plugin**: The `openid-connect` Kong plugin requires Kong Enterprise or Kong Gateway (licensed). For Kong OSS, use Cloudflare Zero Trust Access (`cf_create_access_application = true` in Terraform) as an alternative to protect admin-only UIs like Longhorn. DO NOT add `konghq.com/plugins: openid-connect-plugin-name` annotations to Kong Ingress resources when using Kong OSS — the plugin will not exist.
+- **Kong OSS does not have `openid-connect` plugin**: The `openid-connect` Kong plugin requires Kong Enterprise or Kong Gateway (licensed). For Kong OSS, configure Cloudflare Zero Trust Access manually as an alternative to protect admin-only UIs like Longhorn. DO NOT add `konghq.com/plugins: openid-connect-plugin-name` annotations to Kong Ingress resources when using Kong OSS — the plugin will not exist.
 
 ### Application-Specific Notes
 - **Homebox**: Uses `HBOX_OIDC_*` env vars (not the old `HBOX_AUTH_OIDC_*`). Only has `latest` image tag — use `imagePullPolicy: Always`. Must use `kubectl replace` (not apply) to remove stale env vars.
@@ -251,7 +251,7 @@ automation/infra-as-code/terraform/
 ├── modules/
 │   ├── authentik-oidc/        # Groups, OAuth2 provider, application, entitlements
 │   ├── vault-app-secret/      # KV secret + ESO read policy
-│   └── cloudflare-published-app/  # Tunnel published route + optional Access app
+│   └── cloudflare-published-app/  # Legacy publication metadata; no Access resources
 ├── compositions/
 │   └── oidc-app/              # Bundles Authentik, Vault, and Cloudflare for one app
 └── deployments/
@@ -277,7 +277,7 @@ automation/infra-as-code/terraform/
 3. **Always include `grant_types = ["authorization_code", "refresh_token"]`** — even though the module default now sets this, being explicit prevents the `Client ID Error` if the default is ever changed
 4. Run `make tf-init APP=<app-name> && make tf-plan APP=<app-name>`
 5. Review plan, then `make tf-apply APP=<app-name>`
-6. Terraform creates: Authentik provider + app + groups + entitlements, Vault secret + ESO policy, Cloudflare published route on the existing tunnel, and an optional Cloudflare Access app
+6. Terraform creates: Authentik provider + app + groups + entitlements, Vault secret + ESO policy, publication metadata. The singleton deployments root manages routes, and Cloudflare Access is manual-only
 7. ExternalSecret syncs from Vault → Kubernetes Secret (no manual step)
 8. NetworkPolicy must still be committed as part of the app's kustomize manifests
 9. Validate: `make iam-validate-oidc-app APP=<app-name>`
@@ -285,7 +285,7 @@ automation/infra-as-code/terraform/
 ### Cloudflare Caveat: Tunnel Config Is Shared State
 
 - Cloudflare "Published application routes" are stored in the **tunnel config**, not as independent per-app resources.
-- The Terraform module reads the existing tunnel config, replaces the ingress rule for one hostname, and writes the merged config back.
+- Only the deployments root owns the singleton tunnel config. The legacy per-app writer is disabled.
 - Because the tunnel config is shared, **only one Terraform workflow/state should own a given tunnel**. Multiple states updating the same tunnel can race and overwrite each other.
 - For this repo, the tunnel is pre-existing and deployments pass in `cloudflare_tunnel_id` and `cloudflare_team_name` from sensitive tfvars or `TF_VAR_*` env vars.
 
@@ -300,7 +300,7 @@ automation/infra-as-code/terraform/
 | `vault_generic_secret` | `hashicorp/vault` | Writes `OAUTH_CLIENT_ID` + `OAUTH_CLIENT_SECRET` to Vault |
 | `vault_policy` | `hashicorp/vault` | ESO read policy for the specific secret path |
 | `cloudflare_zero_trust_tunnel_cloudflared_config` | `cloudflare/cloudflare` | Merges one published application route into the existing tunnel config |
-| `cloudflare_zero_trust_access_application` | `cloudflare/cloudflare` | Optionally creates Access app bound to the tunnel route via AUD tag |
+| Cloudflare Access applications, policies and service tokens | Manual only | Never create, import, update or delete these in Terraform. See [phase-2 handoff](../../docs/lifecycle/terraform-access-detach.md). |
 
 ### Sensitive Data Handling
 
@@ -344,7 +344,7 @@ vault write auth/kubernetes/role/external-secrets \
 - **Complex OIDC with MCP**: `infra/ai/openwebui/` — OIDC + Kong consumer + key-auth
 - **Vault OIDC auth method**: `infra/vault/` — server-side OIDC config (not env vars)
 - **GF_AUTH env vars + entitlements**: `infra/observability/grafana/` — role mapping via Authentik application entitlements
-- **Terraform OIDC (full stack)**: `automation/infra-as-code/terraform/deployments/grafana/` — Authentik + Vault + Cloudflare tunnel route + Access
+- **Terraform OIDC (full stack)**: `automation/infra-as-code/terraform/deployments/grafana/` — Authentik + Vault + publication metadata (Access manual)
 - **Kong OIDC proxy (no native auth)**: `services/storage/longhorn/k8s/config/longhorn-oidc-ingress.yaml` — Kong OpenID Connect plugin fronting Longhorn UI
 - **ArgoCD OIDC + RBAC**: `infra/argocd/helmrelease.yaml` — configs.cm OIDC + rbac.policy.csv group mapping
 - **Forgejo OAuth2 source**: `apps/forgejo/` — env-based OAuth2 login source registration

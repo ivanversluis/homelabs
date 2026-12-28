@@ -25,16 +25,6 @@ output "vault_eso_policy_name" {
   value       = module.vault.policy_name
 }
 
-output "cloudflare_app_id" {
-  description = "Cloudflare Access application ID"
-  value       = module.cloudflare.access_app_id
-}
-
-output "cloudflare_app_aud" {
-  description = "Cloudflare Access application AUD tag"
-  value       = module.cloudflare.access_app_aud
-}
-
 output "cloudflare_hostname" {
   description = "Published hostname managed in the Cloudflare tunnel config"
   value       = module.cloudflare.hostname

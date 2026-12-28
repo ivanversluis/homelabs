@@ -355,6 +355,9 @@ test_ns() {
 
     pihole)
       print_section "pihole — DNS forwarder, unbound + HTTPS"
+      test_conn "cloudflared" "Tunnel egress to pihole:80" "allow" \
+        --labels app=cloudflare-tunnel \
+        nc -z -w "$TIMEOUT_ALLOW" pihole.pihole.svc.cluster.local 80
       test_dns "$ns"
       test_cross_ns_deny "$ns"
       test_internet "$ns" 443 tcp allow

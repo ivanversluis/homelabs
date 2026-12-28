@@ -33,7 +33,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: mcp-nmap
-          image: ghcr.io/ivanversluis/mcp-hub/mcp-nmap:latest
+          image: ghcr.io/ivanversluis/mcp-hub/mcp-nmap@sha256:ac29f590f542283d70f50b8fac3f84d0f37d7064c6f412d8fa05ece8025b1135
           imagePullPolicy: Always
           # mcpo is installed in the same Alpine image; it wraps mcp-nmap as a stdio subprocess.
           # Everything runs in one container — no cross-distro binary issues.

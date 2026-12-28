@@ -44,6 +44,7 @@ locals {
     "stargate.${var.domain}"    = { service = "http://vaultwarden.vaultwarden.svc.cluster.local:80", group = "40-workloads" }
     "gatus.${var.domain}"       = { service = "http://kong-kong-proxy.kong.svc.cluster.local:80", group = "10-platform" }
     "auth.${var.domain}"        = { service = "http://authentik-server.identity.svc.cluster.local:9000", group = "30-services" }
+    "pihole.${var.domain}"      = { service = "http://pihole.pihole.svc.cluster.local:80", group = "30-services" }
 
     # Route only (no OIDC). Kong terminates TLS and enforces its own key auth on
     # these hosts; the old "ai" and "mcp" routes became llm-gw and mcp-gw.
@@ -103,7 +104,7 @@ locals {
 
   # Apps published through the tunnel that had no DNS record on the current zone.
   # The other records were created in the Cloudflare dashboard and are not managed.
-  dns_missing_apps = toset(["bookmarks", "headlamp", "homebox", "portainer", "llm-gw", "mcp-gw", "fm-dev", "fm-staging", "fm-prod"])
+  dns_missing_apps = toset(["bookmarks", "headlamp", "homebox", "portainer", "llm-gw", "mcp-gw", "fm-dev", "fm-staging", "fm-prod", "pihole"])
 }
 
 resource "cloudflare_zero_trust_tunnel_cloudflared_config" "all_apps" {

@@ -210,7 +210,7 @@ data:
             alerts: *discord_alert
 
   40-services.yaml: |
-    # 30-services | 3 checks
+    # 30-services | 4 checks
     endpoints:
           # Authentik is the OIDC provider used by SSO applications.
           - name: authentik
@@ -262,6 +262,20 @@ data:
               - "[CERTIFICATE_EXPIRATION] > 168h"
               - "[RESPONSE_TIME] < 3000"
               - "[BODY].status == ok"
+            alerts: *discord_alert
+
+          # Verify the Pi-hole login page, not just a successful edge response.
+          - name: pihole-admin
+            group: 30-services
+            url: "https://pihole.${DOMAIN}/admin/login"
+            interval: 60s
+            client: *cloudflare_client
+            ui: *safe_public_ui
+            conditions:
+              - "[STATUS] == 200"
+              - "[CERTIFICATE_EXPIRATION] > 168h"
+              - "[RESPONSE_TIME] < 3000"
+              - "[BODY] == pat(*Pi-hole*)"
             alerts: *discord_alert
 
   45-services-dns.yaml: |

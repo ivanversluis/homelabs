@@ -22,7 +22,7 @@ spec:
       - name: ghcr-secret
       containers:
       - name: webui
-        image: ghcr.io/ivanversluis/firewall-manager-webui:latest
+        image: ghcr.io/ivanversluis/firewall-manager-webui:dev-c489cd2
         imagePullPolicy: Always
         ports:
         - containerPort: 8000

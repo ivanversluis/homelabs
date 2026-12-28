@@ -56,7 +56,7 @@ secrets). Never commit it.
 Create an API token (account-owned) with the permissions Terraform uses and nothing else:
 
 - Account > Cloudflare Tunnel > Edit
-- Account > Access: Apps and Policies > Edit
+- No Access write or revoke permissions after [the state-only Access handoff](terraform-access-detach.md).
 - Zone > DNS > Edit, restricted to your zone
 
 Also rotate the Authentik API token and the old Vault token that were in `terraform.tfvars`.
@@ -227,9 +227,8 @@ approval baseline. Keep apply disabled until every change is understood.
 
 - **State:** stop if existing resources are planned for creation, destruction or replacement.
   Check the backend path, state lineage/serial and resource addresses before proceeding.
-- **Cloudflare Access (Longhorn/Homepage):** empty `cf_access_policy_ids` means dashboard ownership.
-  Existing attachments must stay intact. Stop on policy removals or Access application replacement.
-  Nonempty IDs mean Terraform owns the complete list, including removals and precedence.
+- **Cloudflare Access:** manual only. Complete the [guarded state-only handoff](terraform-access-detach.md)
+  before a normal apply. Stop on any Access provider mutation or changes to existing policy attachments.
 - **Tunnel ingress:** this is one shared config document for ALL published apps. Managed hostname
   rules are rebuilt, including `origin_request`; unmanaged rules are retained. Compare every route,
   origin, order, TLS option and Access JWT setting. `prevent_destroy` does not protect against a
@@ -276,34 +275,15 @@ Share the redacted text plan for review. Do not share `terraform show -json` or 
 those can contain plaintext secrets even when the text output hides them. Include the exact Git
 commit and Terraform version, action counts, affected addresses and non-secret attribute changes.
 
-### Cloudflare policy ownership changes
+### Cloudflare Access ownership separation
 
-The dashboard resource retains the existing address `cloudflare_zero_trust_access_application.app[0]`.
-The Terraform-owned resource is `cloudflare_zero_trust_access_application.app_managed[0]`. Both have
-`prevent_destroy`: changing ownership without moving state must fail rather than recreate the app.
-All current deployment callers omit policy IDs, so this fix requires no state moves for them.
-
-To deliberately adopt an existing application into Terraform policy management:
-
-1. Record ALL currently attached policy IDs in their current precedence order in private inputs.
-   A partial list removes every omitted policy. Back up state and pause concurrent Terraform runs.
-2. Configure the nonempty `cf_access_policy_ids` list on the composition caller. This root currently
-   does not expose that list as a `TF_VAR`; edit the appropriate building module/private input wiring.
-3. In the Semaphore backend environment, move the existing binding (example for Homepage):
-
-   ```bash
-   terraform state mv \
-     'module.homepage.module.oidc.module.cloudflare.cloudflare_zero_trust_access_application.app[0]' \
-     'module.homepage.module.oidc.module.cloudflare.cloudflare_zero_trust_access_application.app_managed[0]'
-   ```
-
-4. Run a fresh plan. The application ID and AUD must remain the same, with no create/delete/replace.
-   First establish the same policy attachments, then review subsequent additions/removals/reordering.
-
-If policy IDs were already nonempty before upgrading this module, move that application's old
-`app[0]` binding to `app_managed[0]` before applying too. To return to dashboard management, clear
-the list and reverse the state move. Do not use `state rm` or disable `prevent_destroy` to bypass
-an ownership-transition error. Empty IDs preserve dashboard ownership; they do not mean “remove all”.
+Access applications, policies, memberships and service tokens are managed
+manually. Do not import them into Terraform or use the historical policy
+ownership flags/state-move instructions. The legacy writers are retired
+using non-destructive removed blocks. Before resuming normal deployments,
+follow the [guarded phase-2 runbook](terraform-access-detach.md), verify the
+live authorization paths and remove Access write/revoke privileges from the
+Terraform token.
 
 ### Authentik grant-types provisioning in Semaphore
 
@@ -346,7 +326,7 @@ Optional: add a scheduled plan-only template for drift detection. Do not schedul
 |---|---|
 | `no space left on device` while installing providers | Providers must not land on the small work volume. `TF_DATA_DIR` (ConfigMap `semaphoreui-terraform-config`) points them at an emptyDir. |
 | `403 ... Authentication error` (code 10000) on `cloudflare_dns_record` | The Cloudflare token lacks **Zone > DNS > Edit** on the zone in `cloudflare_zone_id` (account-level permissions alone are not enough). Check the API token and its permissions on the selected zone, then patch `cloudflare_api_token` in Vault and reload as below. This is not an Authentik OIDC client secret. |
-| Plan wants to remove Cloudflare Access policies | Stop. Empty policy IDs preserve dashboard attachments; nonempty IDs authoritatively manage all attachments. Check ownership and state before applying. |
+| Plan wants to remove Cloudflare Access policies | Stop. Access is manual-only; no provider mutations are permitted. Review the guarded state-only handoff. |
 | `permission denied` (403) writing a secret under `infra/semaphoreui`, `infra/argocd`, `infra/openwebui`, `apps/forgejo`, `apps/n8n`, `apps/vaultwarden` | The fail-closed Vault guard. Patch the needed keys by hand with `vault kv patch`; do not remove the guard. |
 
 After changing a value in `secret/infra/terraform`, reload it into Semaphore:

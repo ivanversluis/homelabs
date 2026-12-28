@@ -29,7 +29,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: exporter
-          image: ghcr.io/ivanversluis/iot-goodwe-prometheus-exporter:main
+          image: ghcr.io/ivanversluis/iot-goodwe-prometheus-exporter@sha256:0c1c961663db3bb216d906eeac9fb686bfc7dee7322ab5be03edf48303b1846e
           imagePullPolicy: Always
           ports:
             - name: metrics

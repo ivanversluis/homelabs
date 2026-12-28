@@ -21,8 +21,11 @@ patches:
 
 images:
   - name: ghcr.io/ivanversluis/firewall-manager-api
-    newTag: latest
+    newTag: dev-c489cd2
+    digest: sha256:737a0c238a3610187244632741908634fb835e85603ac2fcba91efaca72bdf4e
   - name: ghcr.io/ivanversluis/firewall-manager-webui
-    newTag: latest
+    newTag: dev-c489cd2
+    digest: sha256:a81b62ba7459e37bb2710b38ffbff69ad1f6705ce49090f6d7bc304adfdbe93e
   - name: ghcr.io/ivanversluis/firewall-manager-worker
-    newTag: latest
+    newTag: dev-c489cd2
+    digest: sha256:1cf294a32d3baefdc78bc36f36151a13012e31ca9d67a328bbb739ca9370ccf8

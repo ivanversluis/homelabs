@@ -25,7 +25,7 @@ spec:
         node.longhorn.io/create-default-disk: "true"
       initContainers:
         - name: bootstrap-tokens
-          image: ghcr.io/ivanversluis/iot-daikin-prometheus-exporter:main
+          image: ghcr.io/ivanversluis/iot-daikin-prometheus-exporter@sha256:dd9996b68debadf6c3ba7d7c6824ac598b24038648f10d0c2b284e26753e5b2e
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
@@ -58,7 +58,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: exporter
-          image: ghcr.io/ivanversluis/iot-daikin-prometheus-exporter:main
+          image: ghcr.io/ivanversluis/iot-daikin-prometheus-exporter@sha256:dd9996b68debadf6c3ba7d7c6824ac598b24038648f10d0c2b284e26753e5b2e
           imagePullPolicy: IfNotPresent
           ports:
             - name: metrics

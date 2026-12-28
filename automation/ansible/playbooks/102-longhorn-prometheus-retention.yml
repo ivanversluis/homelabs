@@ -1,0 +1,25 @@
+---
+# Semaphore/Vault SSH route. Read-only unless explicitly approved.
+- name: Guarded Prometheus Longhorn retention
+  hosts: control_plane
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    storage_lifecycle_apply: "{{ lookup('env', 'STORAGE_LIFECYCLE_APPLY') | default('false', true) | bool }}"
+  tasks:
+    - name: Require one control-plane host
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+    - name: Audit or remove one eligible local backup snapshot
+      ansible.builtin.raw: >-
+        STORAGE_LIFECYCLE_APPLY={{ (storage_lifecycle_apply | bool | ternary('true','false')) }}
+        /opt/homelab-ansible/python-standalone/bin/python3.12
+        -c {{ lookup('ansible.builtin.file', playbook_dir ~ '/../scripts/longhorn-prometheus-retention.py') | quote }}
+      become: true
+      register: storage_lifecycle_result
+      changed_when: "'deleted' in storage_lifecycle_result.stdout"
+    - name: Report retention result
+      ansible.builtin.debug:
+        msg: "{{ storage_lifecycle_result.stdout_lines }}"

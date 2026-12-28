@@ -11,8 +11,13 @@ on:
       - services/telemetry/home-exporters/daikin-prometheus-exporter/daikin-prometheus-exporter-networkpolicy.yaml
       - scripts/test-grafana-infrastructure.py
       - scripts/test-node-resource-alerting.py
+      - scripts/test-grafana-discord-template.py
+      - scripts/test-grafana-discord-template.go
       - scripts/test-pvc-capacity-alerting.py
       - scripts/test-longhorn-alerting.py
+      - scripts/test-longhorn-storage-lifecycle.py
+      - automation/ansible/scripts/longhorn-prometheus-retention.py
+      - platform/storage/longhorn/recurring-jobs/**
       - platform/storage/longhorn/k8s/kustomization.yaml
       - platform/storage/longhorn/k8s/monitoring-prometheus-netpol.yaml
       - platform/observability/observability-netpol.yaml
@@ -25,8 +30,13 @@ on:
       - platform/observability/prometheus/prometheus.yml
       - scripts/test-grafana-infrastructure.py
       - scripts/test-node-resource-alerting.py
+      - scripts/test-grafana-discord-template.py
+      - scripts/test-grafana-discord-template.go
       - scripts/test-pvc-capacity-alerting.py
       - scripts/test-longhorn-alerting.py
+      - scripts/test-longhorn-storage-lifecycle.py
+      - automation/ansible/scripts/longhorn-prometheus-retention.py
+      - platform/storage/longhorn/recurring-jobs/**
       - scripts/test-weather-telemetry.py
       - platform/storage/longhorn/k8s/kustomization.yaml
       - platform/storage/longhorn/k8s/monitoring-prometheus-netpol.yaml
@@ -57,10 +67,14 @@ jobs:
           awk '$2 == "prometheus-3.5.0.linux-amd64.tar.gz"' sha256sums.txt | sha256sum --check
           tar -xzf prometheus-3.5.0.linux-amd64.tar.gz --strip-components=1 prometheus-3.5.0.linux-amd64/promtool
           echo "$validation_tools_dir" >> "$GITHUB_PATH"
+      - name: Render Discord notification templates for every Grafana rule
+        run: python3 scripts/test-grafana-discord-template.py
       - name: Test PVC metrics and alert rules
         run: python3 scripts/test-pvc-capacity-alerting.py
       - name: Validate Longhorn scheduling, NetPol and alert semantics
         run: python3 scripts/test-longhorn-alerting.py
+      - name: Test guarded Longhorn storage lifecycle
+        run: python3 scripts/test-longhorn-storage-lifecycle.py
       - name: Test resource alert wiring and semantics
         run: python3 scripts/test-node-resource-alerting.py
       - name: Validate weather exporter Vault, NetPol and scrape contract

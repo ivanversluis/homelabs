@@ -1,12 +1,12 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # OIDC App Composition Module
-# Bundles: Authentik OIDC + Vault secret + Cloudflare published route + Access
+# Bundles: Authentik OIDC + Vault secret + Cloudflare published route
 # ─────────────────────────────────────────────────────────────────────────────
 # This composition wires the three providers together:
 #   1. Creates Authentik groups + provider + application + entitlements
 #   2. Stores resulting client_id/secret in Vault at the standard path
-#   3. Creates or updates the Cloudflare published application route on a tunnel
-#   4. Optionally creates a Cloudflare Zero Trust Access application for the domain
+#   3. Exposes publication metadata; the deployments root owns the tunnel.
+# Cloudflare Access is managed manually, never by this composition.
 # ─────────────────────────────────────────────────────────────────────────────
 
 terraform {
@@ -63,26 +63,16 @@ module "vault" {
   )
 }
 
-# ── Cloudflare Published Route + Access ─────────────────────────────────────
+# ── Cloudflare Published Route ─────────────────────────────────────
 
 module "cloudflare" {
   source = "../../modules/cloudflare-published-app"
 
   account_id = var.cloudflare_account_id
   tunnel_id  = var.cloudflare_tunnel_id
-  app_name   = var.app_name
   app_domain = "${var.subdomain}.${var.domain}"
 
-  origin_service            = var.cf_origin_service
-  team_name                 = var.cloudflare_team_name
-  create_access_application = var.cf_create_access_application
-  manage_tunnel_config      = var.cf_manage_tunnel_config
-  session_duration          = var.cf_session_duration
-  auto_redirect_to_identity = var.cf_auto_redirect
-  skip_interstitial         = var.cf_skip_interstitial
-  app_launcher_visible      = var.cf_app_launcher_visible
-  logo_url                  = var.cf_logo_url
-  allowed_idps              = var.cf_allowed_idps
-  http_host_header          = var.cf_http_host_header
-  policy_ids                = var.cf_access_policy_ids
+  origin_service       = var.cf_origin_service
+  manage_tunnel_config = var.cf_manage_tunnel_config
+  http_host_header     = var.cf_http_host_header
 }

@@ -62,28 +62,20 @@ resource "cloudflare_dns_record" "gatus_cname" {
   comment = "Managed by Terraform (GitOps, homelabs repo)"
 }
 
-# ── Cloudflare Access service token (optional) ───────────────────────────────
-
-resource "cloudflare_zero_trust_access_service_token" "gatus" {
-  count = var.create_cloudflare_access_service_token ? 1 : 0
-
-  account_id = var.cloudflare_account_id
-  name       = "gatus-homelab-monitor"
-  duration   = var.cloudflare_access_service_token_duration
+# ── Historical Access writers: state-only removal ────────────────────────────
+# Service tokens and policies, if present, remain managed manually.
+removed {
+  from = cloudflare_zero_trust_access_service_token.gatus
+  lifecycle {
+    destroy = false
+  }
 }
 
-resource "cloudflare_zero_trust_access_policy" "allow_gatus_service_token" {
-  count = var.create_cloudflare_access_service_token ? 1 : 0
-
-  account_id = var.cloudflare_account_id
-  name       = "Allow Gatus synthetic checks"
-  decision   = "allow"
-
-  include = [{
-    service_token = {
-      token_id = cloudflare_zero_trust_access_service_token.gatus[0].id
-    }
-  }]
+removed {
+  from = cloudflare_zero_trust_access_policy.allow_gatus_service_token
+  lifecycle {
+    destroy = false
+  }
 }
 
 # ── Vault secret and ESO policy ──────────────────────────────────────────────

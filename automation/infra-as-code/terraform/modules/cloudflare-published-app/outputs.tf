@@ -1,13 +1,3 @@
-output "access_app_id" {
-  description = "Cloudflare Access application ID"
-  value       = local.access_app_id
-}
-
-output "access_app_aud" {
-  description = "Cloudflare Access application AUD tag"
-  value       = local.access_app_aud
-}
-
 output "hostname" {
   description = "Published hostname managed in the tunnel config"
   value       = var.app_domain
@@ -20,7 +10,7 @@ output "origin_service" {
 }
 
 output "tunnel_id" {
-  description = "Tunnel UUID whose config was updated"
+  description = "Existing singleton tunnel UUID (metadata only)"
   value       = var.tunnel_id
   sensitive   = true
 }

@@ -21,7 +21,7 @@ spec:
       - name: ghcr-secret
       containers:
       - name: worker
-        image: ghcr.io/ivanversluis/firewall-manager-worker:latest
+        image: ghcr.io/ivanversluis/firewall-manager-worker:dev-c489cd2
         imagePullPolicy: Always
         ports:
         - containerPort: 8002
