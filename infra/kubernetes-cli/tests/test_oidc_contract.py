@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import shutil
 import socket
 import time
 import tempfile
@@ -174,13 +175,62 @@ class OidcContract(unittest.TestCase):
                 "--authentication-config=/etc/kubernetes/pki/oidc/authentication.json", "--secure-port=6443",
             ])
 
+
+    @unittest.skipUnless(shutil.which("kubectl"), "requires kubectl")
+    def test_device_config_conversion(self):
+        blocks = re.findall(r"~~~bash\n(.*?)\n~~~", (CLI / "README.md").read_text(), re.S)
+        block = next(b for b in blocks if b.startswith('DEV="$HOME/.kube/kubernetes-cli-device.json"'))
+        conversion = block.split('\nkubectl --kubeconfig="$DEV" auth whoami', 1)[0]
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work) / ".kube"
+            folder.mkdir()
+            source = folder / "kubernetes-cli-oidc.json"
+            original = {
+                "apiVersion": "v1", "kind": "Config",
+                "clusters": [{"name": "test", "cluster": {"server": "https://cluster.example.invalid"}}],
+                "users": [{"name": "kubernetes-cli-oidc", "user": {"exec": {
+                    "apiVersion": "client.authentication.k8s.io/v1",
+                    "interactiveMode": "IfAvailable",
+                    "command": "kubectl",
+                    "args": ["oidc-login", "get-token", "--oidc-issuer-url=" + CLI_ISSUER,
+                             "--oidc-client-id=native-client", "--oidc-extra-scope=offline_access",
+                             "--grant-type=authcode", "--listen-address=127.0.0.1:8000",
+                             "--oidc-redirect-url=http://localhost:8000", "--oidc-pkce-method=S256",
+                             "--skip-open-browser"],
+                }}}],
+                "contexts": [{"name": "test", "context": {"cluster": "test", "user": "kubernetes-cli-oidc"}}],
+                "current-context": "test",
+            }
+            # kubectl config writes YAML even when the filename ends in .json.
+            source.write_text(yaml.safe_dump(original))
+            original_text = source.read_text()
+            discovery = next(b for b in blocks if b.startswith('NEW="$HOME/.kube/kubernetes-cli-oidc.json"')
+                             and "device_authorization_endpoint" in b)
+            issuer_only = discovery.split(" &&\ncurl", 1)[0] + '\nprintf "%s\\n" "$CLI_ISSUER"'
+            issuer = subprocess.run(["bash", "-e", "-c", issuer_only],
+                                    env={**os.environ, "HOME": work},
+                                    check=True, capture_output=True, text=True)
+            self.assertEqual(issuer.stdout.strip(), CLI_ISSUER)
+            subprocess.run(["bash", "-e", "-c", conversion],
+                           env={**os.environ, "HOME": work, "NEW": str(source)}, check=True)
+            result = json.loads((folder / "kubernetes-cli-device.json").read_text())
+            self.assertEqual(source.read_text(), original_text)
+            self.assertEqual(result["clusters"], original["clusters"])
+            self.assertEqual(result["contexts"], original["contexts"])
+            self.assertEqual(result["users"][0]["user"]["exec"]["args"], [
+                "oidc-login", "get-token", "--oidc-issuer-url=" + CLI_ISSUER,
+                "--oidc-client-id=native-client", "--oidc-extra-scope=offline_access",
+                "--grant-type=device-code", "--skip-open-browser",
+                "--token-cache-dir=" + work + "/.kube/cache/oidc-login-device",
+            ])
+
     def test_native_client_contract(self):
         native = (TF / "deployments/kubernetes-cli/main.tf").read_text()
         generic = (TF / "modules/authentik-oidc/main.tf").read_text()
         variables = (TF / "modules/authentik-oidc/variables.tf").read_text()
         self.assertIn('client_type = "public"', native)
         self.assertIn('["http://localhost:8000"]', native)
-        self.assertIn('["authorization_code", "refresh_token"]', native)
+        self.assertIn('["authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:device_code"]', native)
         self.assertIn('scope-offline_access', native)
         self.assertIn("bind_groups_to_application = true", native)
         self.assertRegex(generic, r"client_type\s*=\s*var\.client_type")

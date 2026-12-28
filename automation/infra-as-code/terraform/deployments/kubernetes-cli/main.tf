@@ -9,7 +9,7 @@ module "oidc" {
   client_type = "public"
 
   redirect_uris = ["http://localhost:8000"]
-  grant_types   = ["authorization_code", "refresh_token"]
+  grant_types   = ["authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:device_code"]
 
   scope_mapping_names = [
     "goauthentik.io/providers/oauth2/scope-openid",
