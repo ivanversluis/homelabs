@@ -15,6 +15,9 @@ on:
       - scripts/test-grafana-discord-template.go
       - scripts/test-pvc-capacity-alerting.py
       - scripts/test-longhorn-alerting.py
+      - scripts/test-longhorn-storage-lifecycle.py
+      - automation/ansible/scripts/longhorn-prometheus-retention.py
+      - platform/storage/longhorn/recurring-jobs/**
       - platform/storage/longhorn/k8s/kustomization.yaml
       - platform/storage/longhorn/k8s/monitoring-prometheus-netpol.yaml
       - platform/observability/observability-netpol.yaml
@@ -31,6 +34,9 @@ on:
       - scripts/test-grafana-discord-template.go
       - scripts/test-pvc-capacity-alerting.py
       - scripts/test-longhorn-alerting.py
+      - scripts/test-longhorn-storage-lifecycle.py
+      - automation/ansible/scripts/longhorn-prometheus-retention.py
+      - platform/storage/longhorn/recurring-jobs/**
       - scripts/test-weather-telemetry.py
       - platform/storage/longhorn/k8s/kustomization.yaml
       - platform/storage/longhorn/k8s/monitoring-prometheus-netpol.yaml
@@ -67,6 +73,8 @@ jobs:
         run: python3 scripts/test-pvc-capacity-alerting.py
       - name: Validate Longhorn scheduling, NetPol and alert semantics
         run: python3 scripts/test-longhorn-alerting.py
+      - name: Test guarded Longhorn storage lifecycle
+        run: python3 scripts/test-longhorn-storage-lifecycle.py
       - name: Test resource alert wiring and semantics
         run: python3 scripts/test-node-resource-alerting.py
       - name: Validate weather exporter Vault, NetPol and scrape contract

@@ -108,6 +108,10 @@ spec:
               mountPath: /etc/grafana/provisioning/alerting/rules-longhorn.yaml
               subPath: rules-longhorn.yaml
               readOnly: true
+            - name: alerting-rules-longhorn-lifecycle
+              mountPath: /etc/grafana/provisioning/alerting/rules-longhorn-lifecycle.yaml
+              subPath: rules-longhorn-lifecycle.yaml
+              readOnly: true
             - name: alerting-rules-pvc
               mountPath: /etc/grafana/provisioning/alerting/rules-pvc.yaml
               subPath: rules-pvc.yaml
@@ -163,6 +167,9 @@ spec:
         - name: alerting-rules-longhorn
           configMap:
             name: grafana-alerting-rules-longhorn
+        - name: alerting-rules-longhorn-lifecycle
+          configMap:
+            name: grafana-alerting-rules-longhorn-lifecycle
         - name: alerting-rules-pvc
           configMap:
             name: grafana-alerting-rules-pvc

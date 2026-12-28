@@ -1,0 +1,341 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-alerting-rules-longhorn-lifecycle
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/component: alerting
+data:
+  rules-longhorn-lifecycle.yaml: |
+    {
+      "apiVersion": 1,
+      "groups": [
+        {
+          "orgId": 1,
+          "name": "longhorn-lifecycle",
+          "folder": "Homelab",
+          "interval": "1m",
+          "rules": [
+            {
+              "uid": "longhorn_backup_stale",
+              "title": "LonghornBackupStale",
+              "condition": "C",
+              "data": [
+                {
+                  "refId": "A",
+                  "relativeTimeRange": {
+                    "from": 300,
+                    "to": 0
+                  },
+                  "datasourceUid": "prometheus",
+                  "model": {
+                    "datasource": {
+                      "type": "prometheus",
+                      "uid": "prometheus"
+                    },
+                    "editorMode": "code",
+                    "expr": "(time() - (max by (volume,pvc,pvc_namespace) (longhorn_volume_last_backup_at{job=\"longhorn-manager\",pvc!=\"\"}) or (0 * max by (volume,pvc,pvc_namespace) (longhorn_volume_capacity_bytes{job=\"longhorn-manager\",pvc!=\"\"})))) / 3600",
+                    "instant": true,
+                    "intervalMs": 1000,
+                    "maxDataPoints": 43200,
+                    "range": false,
+                    "refId": "A"
+                  }
+                },
+                {
+                  "refId": "B",
+                  "relativeTimeRange": {
+                    "from": 0,
+                    "to": 0
+                  },
+                  "datasourceUid": "__expr__",
+                  "model": {
+                    "datasource": {
+                      "type": "__expr__",
+                      "uid": "__expr__"
+                    },
+                    "expression": "A",
+                    "intervalMs": 1000,
+                    "maxDataPoints": 43200,
+                    "reducer": "last",
+                    "refId": "B",
+                    "type": "reduce"
+                  }
+                },
+                {
+                  "refId": "C",
+                  "relativeTimeRange": {
+                    "from": 0,
+                    "to": 0
+                  },
+                  "datasourceUid": "__expr__",
+                  "model": {
+                    "conditions": [
+                      {
+                        "evaluator": {
+                          "params": [
+                            36
+                          ],
+                          "type": "gt"
+                        },
+                        "operator": {
+                          "type": "and"
+                        },
+                        "query": {
+                          "params": [
+                            "C"
+                          ]
+                        },
+                        "reducer": {
+                          "params": [],
+                          "type": "last"
+                        },
+                        "type": "query"
+                      }
+                    ],
+                    "datasource": {
+                      "type": "__expr__",
+                      "uid": "__expr__"
+                    },
+                    "expression": "B",
+                    "intervalMs": 1000,
+                    "maxDataPoints": 43200,
+                    "refId": "C",
+                    "type": "threshold"
+                  }
+                }
+              ],
+              "noDataState": "Alerting",
+              "execErrState": "Alerting",
+              "for": "30m",
+              "labels": {
+                "severity": "critical",
+                "component": "longhorn",
+                "engine": "grafana"
+              },
+              "annotations": {
+                "summary": "Last completed backup missing or older than 36 hours",
+                "description": "Last completed backup missing or older than 36 hours (volume {{ $labels.volume }}). Verify volume backup inventory and target before cleanup.",
+                "notification_detail": "Last completed backup missing or older than 36 hours",
+                "notification_threshold": "Trigger: >36 for 30m",
+                "__dashboardUid__": "k8s-longhorn-scheduling",
+                "__panelId__": "13"
+              }
+            },
+            {
+              "uid": "longhorn_backup_failed",
+              "title": "LonghornBackupFailed",
+              "condition": "C",
+              "data": [
+                {
+                  "refId": "A",
+                  "relativeTimeRange": {
+                    "from": 300,
+                    "to": 0
+                  },
+                  "datasourceUid": "prometheus",
+                  "model": {
+                    "datasource": {
+                      "type": "prometheus",
+                      "uid": "prometheus"
+                    },
+                    "editorMode": "code",
+                    "expr": "max by (volume) (longhorn_backup_state{job=\"longhorn-manager\"} == bool 4)",
+                    "instant": true,
+                    "intervalMs": 1000,
+                    "maxDataPoints": 43200,
+                    "range": false,
+                    "refId": "A"
+                  }
+                },
+                {
+                  "refId": "B",
+                  "relativeTimeRange": {
+                    "from": 0,
+                    "to": 0
+                  },
+                  "datasourceUid": "__expr__",
+                  "model": {
+                    "datasource": {
+                      "type": "__expr__",
+                      "uid": "__expr__"
+                    },
+                    "expression": "A",
+                    "intervalMs": 1000,
+                    "maxDataPoints": 43200,
+                    "reducer": "last",
+                    "refId": "B",
+                    "type": "reduce"
+                  }
+                },
+                {
+                  "refId": "C",
+                  "relativeTimeRange": {
+                    "from": 0,
+                    "to": 0
+                  },
+                  "datasourceUid": "__expr__",
+                  "model": {
+                    "conditions": [
+                      {
+                        "evaluator": {
+                          "params": [
+                            0
+                          ],
+                          "type": "gt"
+                        },
+                        "operator": {
+                          "type": "and"
+                        },
+                        "query": {
+                          "params": [
+                            "C"
+                          ]
+                        },
+                        "reducer": {
+                          "params": [],
+                          "type": "last"
+                        },
+                        "type": "query"
+                      }
+                    ],
+                    "datasource": {
+                      "type": "__expr__",
+                      "uid": "__expr__"
+                    },
+                    "expression": "B",
+                    "intervalMs": 1000,
+                    "maxDataPoints": 43200,
+                    "refId": "C",
+                    "type": "threshold"
+                  }
+                }
+              ],
+              "noDataState": "OK",
+              "execErrState": "Alerting",
+              "for": "5m",
+              "labels": {
+                "severity": "critical",
+                "component": "longhorn",
+                "engine": "grafana"
+              },
+              "annotations": {
+                "summary": "A Longhorn backup resource reports Error",
+                "description": "A Longhorn backup resource reports Error (volume {{ $labels.volume }}). Verify volume backup inventory and target before cleanup.",
+                "notification_detail": "A Longhorn backup resource reports Error",
+                "notification_threshold": "Trigger: >0 for 5m",
+                "__dashboardUid__": "k8s-longhorn-scheduling",
+                "__panelId__": "17"
+              }
+            },
+            {
+              "uid": "longhorn_snapshot_amplification",
+              "title": "LonghornVolumeStorageAmplification",
+              "condition": "C",
+              "data": [
+                {
+                  "refId": "A",
+                  "relativeTimeRange": {
+                    "from": 300,
+                    "to": 0
+                  },
+                  "datasourceUid": "prometheus",
+                  "model": {
+                    "datasource": {
+                      "type": "prometheus",
+                      "uid": "prometheus"
+                    },
+                    "editorMode": "code",
+                    "expr": "max by (volume,pvc,pvc_namespace) (longhorn_volume_actual_size_bytes{job=\"longhorn-manager\",pvc!=\"\"}) / clamp_min(max by (volume,pvc,pvc_namespace) (longhorn_volume_capacity_bytes{job=\"longhorn-manager\",pvc!=\"\"}), 1)",
+                    "instant": true,
+                    "intervalMs": 1000,
+                    "maxDataPoints": 43200,
+                    "range": false,
+                    "refId": "A"
+                  }
+                },
+                {
+                  "refId": "B",
+                  "relativeTimeRange": {
+                    "from": 0,
+                    "to": 0
+                  },
+                  "datasourceUid": "__expr__",
+                  "model": {
+                    "datasource": {
+                      "type": "__expr__",
+                      "uid": "__expr__"
+                    },
+                    "expression": "A",
+                    "intervalMs": 1000,
+                    "maxDataPoints": 43200,
+                    "reducer": "last",
+                    "refId": "B",
+                    "type": "reduce"
+                  }
+                },
+                {
+                  "refId": "C",
+                  "relativeTimeRange": {
+                    "from": 0,
+                    "to": 0
+                  },
+                  "datasourceUid": "__expr__",
+                  "model": {
+                    "conditions": [
+                      {
+                        "evaluator": {
+                          "params": [
+                            1.25
+                          ],
+                          "type": "gt"
+                        },
+                        "operator": {
+                          "type": "and"
+                        },
+                        "query": {
+                          "params": [
+                            "C"
+                          ]
+                        },
+                        "reducer": {
+                          "params": [],
+                          "type": "last"
+                        },
+                        "type": "query"
+                      }
+                    ],
+                    "datasource": {
+                      "type": "__expr__",
+                      "uid": "__expr__"
+                    },
+                    "expression": "B",
+                    "intervalMs": 1000,
+                    "maxDataPoints": 43200,
+                    "refId": "C",
+                    "type": "threshold"
+                  }
+                }
+              ],
+              "noDataState": "Alerting",
+              "execErrState": "Alerting",
+              "for": "30m",
+              "labels": {
+                "severity": "warning",
+                "component": "longhorn",
+                "engine": "grafana"
+              },
+              "annotations": {
+                "summary": "Actual per-replica allocation exceeds 125% of provisioned capacity",
+                "description": "Actual per-replica allocation exceeds 125% of provisioned capacity (volume {{ $labels.volume }}). Verify volume backup inventory and target before cleanup.",
+                "notification_detail": "Actual per-replica allocation exceeds 125% of provisioned capacity",
+                "notification_threshold": "Trigger: >1.25 for 30m",
+                "__dashboardUid__": "k8s-longhorn-scheduling",
+                "__panelId__": "15"
+              }
+            }
+          ]
+        }
+      ]
+    }

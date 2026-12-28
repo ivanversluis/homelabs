@@ -27,6 +27,7 @@ resources:
   - grafana/alerting-rules-node-resources-configmap.yaml
   - grafana/alerting-rules-pvc-configmap.yaml
   - grafana/alerting-rules-longhorn-configmap.yaml
+  - grafana/alerting-rules-longhorn-lifecycle-configmap.yaml
   - grafana/deployment.yaml
   - grafana/service.yaml
   # Vault integration
