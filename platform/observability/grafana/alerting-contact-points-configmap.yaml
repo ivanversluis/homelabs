@@ -10,6 +10,106 @@ data:
   contact-points.yaml: |
     apiVersion: 1
 
+    # Notification template groups are exempt from Grafana environment variable
+    # interpolation; keep Go template variables here, not in receiver settings.
+    templates:
+      - orgId: 1
+        name: homelab-discord
+        template: |
+          {{ define "homelab.discord.title" -}}
+          Homelab · Alerting
+          {{- end }}
+
+          {{ define "homelab.discord.message" -}}
+          {{- $firing := "" -}}
+          {{- $resolved := "" -}}
+          {{- $omittedFiring := false -}}
+          {{- $omittedResolved := false -}}
+          {{- $firingBudget := 1500 -}}
+          {{- $resolvedBudget := 1500 -}}
+          {{- if and .Alerts.Firing .Alerts.Resolved -}}
+            {{- $firingBudget = 950 -}}
+            {{- $resolvedBudget = 550 -}}
+          {{- end -}}
+          {{- $commonName := .CommonLabels.alertname -}}
+          {{- if gt (len (printf "%s" $commonName)) 100 -}}{{- $commonName = "" -}}{{- end -}}
+          {{- range .Alerts -}}
+            {{- $row := "" -}}
+            {{- $severity := "⚪ UNKNOWN" -}}
+            {{- if eq .Labels.severity "critical" -}}{{- $severity = "🔴 CRITICAL" -}}
+            {{- else if eq .Labels.severity "warning" -}}{{- $severity = "🟠 WARNING" -}}
+            {{- else if eq .Labels.severity "info" -}}{{- $severity = "🔵 INFO" -}}{{- end -}}
+            {{- if eq .Status "resolved" -}}
+              {{- $row = "Alert resolved." -}}
+            {{- else -}}
+              {{- $row = printf "**%s**" $severity -}}
+            {{- end -}}
+            {{- if not $commonName -}}
+              {{- with .Labels.alertname -}}{{- $row = printf "%s · %s" $row . -}}{{- else -}}{{- $row = printf "%s · Unnamed alert" $row -}}{{- end -}}
+            {{- end -}}
+            {{- $target := "" -}}
+            {{- if .Labels.node -}}{{- $target = printf "Node: %s" .Labels.node -}}
+            {{- else if .Labels.manager_node -}}{{- $target = printf "Node: %s" .Labels.manager_node -}}
+            {{- else if .Labels.instance -}}{{- $target = printf "Instance: %s" .Labels.instance -}}{{- end -}}
+            {{- with .Labels.disk -}}{{- $target = printf "%s · Disk: %s" $target . -}}{{- end -}}
+            {{- with .Labels.volume -}}{{- $target = printf "%s · Volume: %s" $target . -}}{{- end -}}
+            {{- if .Labels.persistentvolumeclaim -}}
+              {{- $target = printf "%s · PVC: " $target -}}{{- with .Labels.namespace -}}{{- $target = printf "%s%s/" $target . -}}{{- end -}}{{- $target = printf "%s%s" $target .Labels.persistentvolumeclaim -}}
+            {{- else if .Labels.pvc -}}
+              {{- $target = printf "%s · PVC: " $target -}}{{- with .Labels.pvc_namespace -}}{{- $target = printf "%s%s/" $target . -}}{{- end -}}{{- $target = printf "%s%s" $target .Labels.pvc -}}
+            {{- else if .Labels.namespace -}}
+              {{- $target = printf "%s · Namespace: %s" $target .Labels.namespace -}}
+            {{- end -}}
+            {{- with .Labels.pod -}}{{- $target = printf "%s · Pod: %s" $target . -}}{{- end -}}
+            {{- with .Labels.container -}}{{- $target = printf "%s · Container: %s" $target . -}}{{- end -}}
+            {{- with .Labels.name -}}{{- $target = printf "%s · Target: %s" $target . -}}{{- end -}}
+            {{- with .Labels.rulename -}}{{- $target = printf "%s · Rule: %s" $target . -}}{{- end -}}
+            {{- with .Labels.datasource_uid -}}{{- $target = printf "%s · Datasource: %s" $target . -}}{{- end -}}
+            {{- if eq .Status "firing" -}}
+              {{- with .Labels.condition_reason -}}{{- $target = printf "%s · Reason: %s" $target . -}}{{- end -}}
+              {{- with .Labels.condition -}}{{- $target = printf "%s · Condition: %s" $target . -}}{{- end -}}
+            {{- end -}}
+            {{- if $target -}}{{- $row = printf "%s\n%s" $row (reReplaceAll "^ · " "" $target) -}}{{- end -}}
+            {{- with .Annotations.notification_value -}}{{- $row = printf "%s\n**Reported:** %s" $row . -}}{{- end -}}
+            {{- if eq .Status "firing" -}}
+              {{- with .Annotations.notification_threshold -}}{{- $row = printf "%s\n%s" $row . -}}{{- end -}}
+              {{- if .Annotations.notification_detail -}}
+                {{- $row = printf "%s\n%s" $row .Annotations.notification_detail -}}
+              {{- else if .Annotations.description -}}
+                {{- $row = printf "%s\n%s" $row .Annotations.description -}}
+              {{- else if .Annotations.summary -}}
+                {{- $row = printf "%s\n%s" $row .Annotations.summary -}}
+              {{- end -}}
+            {{- else -}}
+              {{- with .Annotations.grafana_state_reason -}}{{- $row = printf "%s\nState reason: %s" $row . -}}{{- else -}}{{- with .Labels.grafana_state_reason -}}{{- $row = printf "%s\nState reason: %s" $row . -}}{{- end -}}{{- end -}}
+            {{- end -}}
+            {{- $links := "" -}}
+            {{- with .DashboardURL -}}{{- $links = printf "[Dashboard](%s)" . -}}{{- end -}}
+            {{- with .PanelURL -}}{{- if $links -}}{{- $links = printf "%s · " $links -}}{{- end -}}{{- $links = printf "%s[Panel](%s)" $links . -}}{{- end -}}
+            {{- with .GeneratorURL -}}{{- if $links -}}{{- $links = printf "%s · " $links -}}{{- end -}}{{- $links = printf "%s[Alert rule](%s)" $links . -}}{{- end -}}
+            {{- if $links -}}{{- $row = printf "%s\n%s" $row $links -}}{{- end -}}
+            {{- $row = printf "%s\n\n" $row -}}
+            {{- /* Count bytes conservatively, and only append complete rows.
+                   Reserve room for both section headers and an overflow notice. */ -}}
+            {{- if eq .Status "resolved" -}}
+              {{- if le (len (printf "%s%s" $resolved $row)) $resolvedBudget -}}
+                {{- $resolved = printf "%s%s" $resolved $row -}}
+              {{- else -}}{{- $omittedResolved = true -}}{{- end -}}
+            {{- else -}}
+              {{- if le (len (printf "%s%s" $firing $row)) $firingBudget -}}
+                {{- $firing = printf "%s%s" $firing $row -}}
+              {{- else -}}{{- $omittedFiring = true -}}{{- end -}}
+            {{- end -}}
+          {{- end -}}
+          {{- with $commonName }}{{ if le (len .) 100 }}**{{ . }}**{{ "\n" }}{{ end }}{{ end -}}
+          {{- if .Alerts.Firing }}**FIRING ({{ len .Alerts.Firing }})**{{ "\n" }}{{ $firing }}{{ end -}}
+          {{- if .Alerts.Resolved }}**🟢 RESOLVED ({{ len .Alerts.Resolved }})**{{ "\n" }}{{ $resolved }}{{ end -}}
+          {{- if not .Alerts }}No alert instances.{{ end -}}
+          {{- if or $omittedFiring $omittedResolved -}}
+            Additional instances omitted to fit Discord.{{ with .ExternalURL }}{{ if le (len .) 150 }} [View all alerts]({{ reReplaceAll "/+$" "" . }}/alerting/list){{ end }}{{ end }}
+          {{- end -}}
+          {{- end }}
+
     contactPoints:
       - orgId: 1
         name: discord-primary
@@ -19,15 +119,5 @@ data:
             disableResolveMessage: false
             settings:
               url: $GRAFANA_DISCORD_WEBHOOK_URL
-              title: "[Homelab][{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}"
-              message: |
-                {{ range .Alerts }}
-                [{{ .Status | toUpper }}] {{ .Labels.alertname }}
-                {{ if .Labels.instance }}Instance: {{ .Labels.instance }} | {{ end }}{{ if .Labels.node }}Node: {{ .Labels.node }} | {{ end }}{{ if .Labels.disk }}Disk: {{ .Labels.disk }} | {{ end }}{{ if .Labels.volume }}Volume: {{ .Labels.volume }} | {{ end }}{{ if .Labels.namespace }}Namespace: {{ .Labels.namespace }} | {{ end }}{{ if .Labels.persistentvolumeclaim }}PVC: {{ .Labels.persistentvolumeclaim }}{{ end }}{{ if .Labels.condition_reason }} | Reason: {{ .Labels.condition_reason }}{{ end }}
-                Severity: {{ .Labels.severity }}
-                {{ .Annotations.summary }}
-                {{ if .Annotations.description }}{{ .Annotations.description }}{{ end }}
-                {{ if .DashboardURL }}Dashboard: {{ .DashboardURL }}{{ end }}
-                {{ if .PanelURL }}Panel: {{ .PanelURL }}{{ end }}
-                {{ if .GeneratorURL }}Alert: {{ .GeneratorURL }}{{ end }}
-                {{- end }}
+              title: '{{ template "homelab.discord.title" . }}'
+              message: '{{ template "homelab.discord.message" . }}'

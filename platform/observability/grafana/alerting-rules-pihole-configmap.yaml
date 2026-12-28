@@ -87,6 +87,7 @@ data:
               component: pihole
               engine: grafana
             annotations:
+              notification_detail: "DNS probe is failing or missing. Check Pi-hole DNS and probe health."
               summary: "Pi-hole DNS lookups failing ({{ $labels.name }})"
               description: Gatus cannot resolve names through Pi-hole, or the probe metric is missing. Clients using Pi-hole have no DNS.
 
@@ -161,6 +162,9 @@ data:
               component: pihole
               engine: grafana
             annotations:
+              notification_detail: "No ready Pi-hole replica. Check deployment and pod events."
+              notification_value: "{{ with $values.B }}{{ printf \"%.0f\" .Value }} available replicas{{ end }}"
+              notification_threshold: "Trigger: <1 for 2m"
               summary: Pi-hole has no available replicas
               description: The pihole deployment has had no ready pod for 2m.
 
@@ -235,6 +239,8 @@ data:
               component: pihole
               engine: grafana
             annotations:
+              notification_detail: "Check previous container logs."
+              notification_value: "{{ with $values.B }}{{ printf \"%.0f\" .Value }} restarts in 15m{{ end }}"
               summary: Pi-hole container restarted in the last 15m
               description: "The pihole container restarted {{ printf \"%.0f\" $values.B.Value }} time(s) in 15m. Check the previous container logs (kubectl logs --previous)."
 
@@ -309,6 +315,7 @@ data:
               component: pihole
               engine: grafana
             annotations:
+              notification_detail: "Check previous container logs for the failing component."
               summary: Pi-hole container is in CrashLoopBackOff
               description: The pihole container keeps crashing. Check kubectl logs --previous for the failing component (for example FTL shared memory).
 
@@ -383,6 +390,9 @@ data:
               component: pihole
               engine: grafana
             annotations:
+              notification_detail: "Check memory limit and query history/cache."
+              notification_value: "{{ with $values.B }}{{ printf \"%.1f\" .Value }}%{{ end }}"
+              notification_threshold: "Trigger: >85% for 10m"
               summary: Pi-hole memory above 85% of its limit
               description: "Pi-hole working set (includes the /dev/shm query cache) is {{ printf \"%.1f\" $values.B.Value }}% of the memory limit. Raise the limit or shorten history before FTL runs out of memory."
 
@@ -457,5 +467,8 @@ data:
               component: pihole
               engine: grafana
             annotations:
+              notification_detail: "No DNS queries observed in 15m. Check clients and DNS service."
+              notification_value: "{{ with $values.B }}{{ printf \"%.0f\" .Value }} queries in 15m{{ end }}"
+              notification_threshold: "Trigger: <1 for 5m"
               summary: Pi-hole is not receiving any DNS queries
               description: Pi-hole answered no queries in the last 15m although about 30 clients normally use it. Clients may have lost their DNS server.

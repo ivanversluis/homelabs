@@ -116,6 +116,9 @@ data:
               },
               "annotations": {
                 "summary": "PVCFilesystemUsageHigh on {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }}",
+                "notification_detail": "Plan cleanup or expansion before write failures.",
+                "notification_value": "{{ with $values.B }}{{ printf \"%.1f\" .Value }}%{{ end }}",
+                "notification_threshold": "Trigger: >80% for 15m",
                 "description": "PVC filesystem full >80% for 15m; current {{ printf \"%.1f\" $values.B.Value }}%. Take action before write failures.",
                 "__dashboardUid__": "k8s-pvc-capacity",
                 "__panelId__": "7"
@@ -220,6 +223,9 @@ data:
               },
               "annotations": {
                 "summary": "PVCFilesystemUsageCritical on {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }}",
+                "notification_detail": "Free space or expand the PVC immediately.",
+                "notification_value": "{{ with $values.B }}{{ printf \"%.1f\" .Value }}%{{ end }}",
+                "notification_threshold": "Trigger: >95% for 2m",
                 "description": "PVC filesystem full >95% for 2m; current {{ printf \"%.1f\" $values.B.Value }}%. Immediate action required.",
                 "__dashboardUid__": "k8s-pvc-capacity",
                 "__panelId__": "7"
@@ -324,6 +330,7 @@ data:
               },
               "annotations": {
                 "summary": "PVCMountedVolumeMetricsMissing on {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }}",
+                "notification_detail": "Running pod references a PVC without filesystem metrics. Check driver support and scrape health.",
                 "description": "Running pod references PVC but no kubelet filesystem metrics have been collected for 10m. Confirm supported driver and scrape health.",
                 "__dashboardUid__": "k8s-pvc-capacity",
                 "__panelId__": "9"
@@ -428,6 +435,7 @@ data:
               },
               "annotations": {
                 "summary": "PVCKubeletScrapeUnavailable on {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }}",
+                "notification_detail": "Kubelet volume metrics scrape unavailable; reporting may be incomplete.",
                 "description": "Kubelet metrics endpoint unavailable for 5m, volume reporting may be incomplete.",
                 "__dashboardUid__": "k8s-pvc-capacity",
                 "__panelId__": "10"

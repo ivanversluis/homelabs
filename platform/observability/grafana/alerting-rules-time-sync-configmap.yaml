@@ -87,6 +87,7 @@ data:
               component: ntp
               engine: grafana
             annotations:
+              notification_detail: "Check NTP service and upstream time source."
               summary: Node clock is unsynchronized
 
           - uid: node_clock_offset_high
@@ -160,6 +161,9 @@ data:
               component: ntp
               engine: grafana
             annotations:
+              notification_detail: "Check NTP synchronization and clock offset."
+              notification_value: "{{ with $values.B }}{{ printf \"%.3f\" .Value }} s{{ end }}"
+              notification_threshold: "Trigger: >0.25 s for 5m"
               summary: High node clock offset detected
 
           - uid: node_clock_maxerror_high
@@ -233,4 +237,7 @@ data:
               component: ntp
               engine: grafana
             annotations:
+              notification_detail: "Check NTP synchronization and estimated clock error."
+              notification_value: "{{ with $values.B }}{{ printf \"%.3f\" .Value }} s{{ end }}"
+              notification_threshold: "Trigger: >1 s for 10m"
               summary: Node clock max error is high
