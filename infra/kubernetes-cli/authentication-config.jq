@@ -24,9 +24,6 @@ else {
     },
     {
       issuer: {url: $cli_issuer, audiences: [$cli_client_id]},
-      claimValidationRules: [
-        {expression: "claims.groups.exists(g, g == 'Kubernetes CLI Admins' || g == 'Kubernetes CLI Viewers')", message: "Kubernetes CLI group required"}
-      ],
       claimMappings: {
         username: {claim: "preferred_username", prefix: "oidc:kubernetes-cli:"},
         uid: {claim: "sub"},
@@ -34,7 +31,8 @@ else {
       },
       userValidationRules: [
         {expression: "!user.username.startsWith('system:')", message: "Reserved username prefix"},
-        {expression: "user.groups.all(g, !g.startsWith('system:'))", message: "Reserved group prefix"}
+        {expression: "user.groups.all(g, !g.startsWith('system:'))", message: "Reserved group prefix"},
+        {expression: "user.groups.exists(g, g == 'oidc:kubernetes-cli:Kubernetes CLI Admins' || g == 'oidc:kubernetes-cli:Kubernetes CLI Viewers')", message: "Kubernetes CLI group required"}
       ]
     }
   ]
