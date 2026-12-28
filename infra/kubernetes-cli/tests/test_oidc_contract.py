@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import shutil
 import socket
 import time
 import tempfile
@@ -175,6 +176,7 @@ class OidcContract(unittest.TestCase):
             ])
 
 
+    @unittest.skipUnless(shutil.which("kubectl"), "requires kubectl")
     def test_device_config_conversion(self):
         blocks = re.findall(r"~~~bash\n(.*?)\n~~~", (CLI / "README.md").read_text(), re.S)
         block = next(b for b in blocks if b.startswith('DEV="$HOME/.kube/kubernetes-cli-device.json"'))
@@ -184,8 +186,11 @@ class OidcContract(unittest.TestCase):
             folder.mkdir()
             source = folder / "kubernetes-cli-oidc.json"
             original = {
+                "apiVersion": "v1", "kind": "Config",
                 "clusters": [{"name": "test", "cluster": {"server": "https://cluster.example.invalid"}}],
                 "users": [{"name": "kubernetes-cli-oidc", "user": {"exec": {
+                    "apiVersion": "client.authentication.k8s.io/v1",
+                    "interactiveMode": "IfAvailable",
                     "command": "kubectl",
                     "args": ["oidc-login", "get-token", "--oidc-issuer-url=" + CLI_ISSUER,
                              "--oidc-client-id=native-client", "--oidc-extra-scope=offline_access",
@@ -196,11 +201,20 @@ class OidcContract(unittest.TestCase):
                 "contexts": [{"name": "test", "context": {"cluster": "test", "user": "kubernetes-cli-oidc"}}],
                 "current-context": "test",
             }
-            source.write_text(json.dumps(original))
+            # kubectl config writes YAML even when the filename ends in .json.
+            source.write_text(yaml.safe_dump(original))
+            original_text = source.read_text()
+            discovery = next(b for b in blocks if b.startswith('NEW="$HOME/.kube/kubernetes-cli-oidc.json"')
+                             and "device_authorization_endpoint" in b)
+            issuer_only = discovery.split(" &&\ncurl", 1)[0] + '\nprintf "%s\\n" "$CLI_ISSUER"'
+            issuer = subprocess.run(["bash", "-e", "-c", issuer_only],
+                                    env={**os.environ, "HOME": work},
+                                    check=True, capture_output=True, text=True)
+            self.assertEqual(issuer.stdout.strip(), CLI_ISSUER)
             subprocess.run(["bash", "-e", "-c", conversion],
                            env={**os.environ, "HOME": work, "NEW": str(source)}, check=True)
             result = json.loads((folder / "kubernetes-cli-device.json").read_text())
-            self.assertEqual(json.loads(source.read_text()), original)
+            self.assertEqual(source.read_text(), original_text)
             self.assertEqual(result["clusters"], original["clusters"])
             self.assertEqual(result["contexts"], original["contexts"])
             self.assertEqual(result["users"][0]["user"]["exec"]["args"], [
