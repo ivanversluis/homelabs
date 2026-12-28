@@ -1,7 +1,8 @@
 # Kubernetes CLI OIDC (manual activation)
 
-The native client uses a separate public Authentik OAuth2 provider, authorization
-code + S256 PKCE, one strict loopback callback, and refresh tokens. It does not
+The native client uses a separate public Authentik OAuth2 provider, with device
+authorization for headless SSH or authorization code + S256 PKCE using one
+strict loopback callback, and refresh tokens. It does not
 use Headlamp's confidential secret, a new hostname, a Cloudflare route, an ESO
 secret, or an Ansible playbook. Client IDs and issuer URLs are retrieved
 privately from the existing Headlamp Secret and the new Authentik provider.
@@ -58,9 +59,11 @@ terraform plan -out=/tmp/kubernetes-cli.tfplan
 ~~~
 
 Review the plan privately. Only the new `module.kubernetes-cli` resources
-and its sensitive output should be added. In particular there must be no
+and its sensitive output should be added for a first deployment. For an
+already deployed CLI, see the device authorization update below. In particular there must be no
 Headlamp provider, secret, application or group changes; no other existing
-provider changes; no deletes/replacements; and no Cloudflare/Vault changes.
+provider changes; no deletes/replacements on initial provisioning; and no
+Cloudflare/Vault changes.
 Stop for unexpected changes. Apply the reviewed plan from the same runner/state:
 
 ~~~bash
@@ -69,8 +72,8 @@ rm -f /tmp/kubernetes-cli.tfplan
 ~~~
 
 In Authentik, verify **Provider for Kubernetes CLI** is public, per-provider
-issuer mode, includes claims in ID tokens, has authorization_code and
-refresh_token grants, exact redirect `http://localhost:8000`, and scopes
+issuer mode, includes claims in ID tokens, has authorization_code,
+refresh_token and device-code grants, exact redirect `http://localhost:8000`, and scopes
 openid, profile, email, offline_access. Access token validity is configured
 for five minutes and refresh token validity for eight hours. Verify the
 application has two enabled, enforced group bindings in ANY mode. Add the
@@ -428,6 +431,88 @@ kubectl --kubeconfig="$NEW" config use-context kubernetes-cli
 chmod 600 "$NEW"
 ~~~
 
+### Headless SSH terminals: device authorization (no forwarding)
+
+For headless or browser-based SSH sessions, prefer OAuth device authorization.
+The dedicated CLI provider also permits the device-code grant; the original
+authorization-code and refresh-token grants, strict loopback redirect, group
+bindings and issuer/audience stay unchanged. No API server change is needed.
+
+For an existing deployment, review the Terraform plan using the established
+Semaphore state. Only the CLI provider grant-patch `terraform_data` resource
+should be replaced to run the grant update. Do not accept replacement of
+the provider or changes to Headlamp, other providers, or Cloudflare.
+
+In the Authentik Admin UI, verify the CLI provider has the **Device code**
+grant in addition to the two existing grants. The active Authentik brand
+must have a device code flow assigned. If it has an existing suitable flow,
+retain it. Otherwise create a flow with designation **Stage Configuration**
+and **Require authentication**, then select it under **System > Brands >
+Default code flow**. This brand-wide prerequisite is a manual administrator
+decision, not managed by the CLI Terraform module. Preserve existing
+authentication and MFA policies; verify fresh MFA and app membership checks.
+See the [official device flow guide](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/device_code/).
+
+Before converting the local kubeconfig, confirm discovery advertises a
+device authorization endpoint over HTTPS. On the SSH VM, with the original
+CLI kubeconfig created above:
+
+~~~bash
+NEW="$HOME/.kube/kubernetes-cli-oidc.json"
+CLI_ISSUER=$(jq -er '.users[] | select(.name=="kubernetes-cli-oidc") |
+  .user.exec.args[] | select(startswith("--oidc-issuer-url=")) |
+  ltrimstr("--oidc-issuer-url=")' "$NEW")
+curl -fsS --connect-timeout 5 --max-time 15 \
+  "${CLI_ISSUER%/}/.well-known/openid-configuration" |
+  jq -e '{issuer,device_authorization_endpoint} |
+    select(.device_authorization_endpoint | type == "string" and startswith("https://"))'
+~~~
+
+If discovery fails or the endpoint is absent, resolve the provider/brand
+configuration or network/TLS issue first. Keep the existing kubeconfig
+and prepare a separate device-login context file with a dedicated token
+cache. No listener or callback forwarding is needed:
+
+~~~bash
+DEV="$HOME/.kube/kubernetes-cli-device.json"
+(
+  set -euo pipefail
+  umask 077
+  test ! -e "$DEV"
+  TMP=$(mktemp "$HOME/.kube/device-config.XXXXXX")
+  trap 'rm -f "$TMP"' EXIT
+  jq -e --arg cache "$HOME/.kube/cache/oidc-login-device" '
+    if any(.users[]; .name == "kubernetes-cli-oidc" and (.user.exec.args | type == "array"))
+    then .users |= map(
+      if .name == "kubernetes-cli-oidc" then
+        .user.exec.args |= (
+          map(select(
+            (startswith("--grant-type=") or startswith("--listen-address=") or
+             startswith("--oidc-redirect-url=") or startswith("--oidc-pkce-method=") or
+             startswith("--token-cache-dir=") or . == "--skip-open-browser") | not
+          )) + ["--grant-type=device-code", "--skip-open-browser", "--token-cache-dir=" + $cache]
+        )
+      else . end
+    )
+    else error("Expected CLI exec credentials") end' "$NEW" > "$TMP"
+  mv "$TMP" "$DEV"
+)
+kubectl --kubeconfig="$DEV" auth whoami
+kubectl --kubeconfig="$DEV" get nodes
+kubectl --kubeconfig="$DEV" auth can-i create pods/exec -n vault
+~~~
+
+Open the verification URL in the displayed terminal output, approve only
+the authentication request you just initiated, and complete login/MFA.
+Keep the SSH session open while the plugin polls. Never share a device
+code or the verification URL. Verify intended administrator access,
+viewer secret/exec denial, non-member rejection, refresh after expiry,
+and Headlamp login. When these checks pass, use the device kubeconfig as
+the persistent KUBECONFIG path instead of the loopback file. Do not continue
+to the loopback SSH forwarding steps below when using device authorization.
+
+### Loopback login fallback
+
 On your browser-capable workstation, open a separate SSH session forwarding
 local loopback port 8000 to Debian's loopback (do not bind publicly):
 
@@ -456,7 +541,7 @@ initial token expires (wait beyond its configured lifetime); no browser
 prompt should be required while the refresh grant remains valid. Reauthentication
 is expected when the refresh token/session expires or is revoked.
 
-Switch permanently only after successful validation:
+For the loopback fallback, switch permanently only after successful validation:
 
 ~~~bash
 export KUBECONFIG="$NEW"
