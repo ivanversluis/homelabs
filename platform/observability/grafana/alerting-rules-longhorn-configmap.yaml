@@ -116,6 +116,9 @@ data:
               },
               "annotations": {
                 "summary": "Longhorn disk usage approaching replica scheduling limit",
+                "notification_detail": "Plan cleanup or capacity before replica scheduling is restricted.",
+                "notification_value": "{{ with $values.B }}{{ printf \"%.1f\" .Value }}%{{ end }}",
+                "notification_threshold": "Trigger: >65% for 10m",
                 "description": "Longhorn disk {{ $labels.disk }} on {{ $labels.node }} has used {{ printf \"%.1f\" $values.B.Value }}% for 10m. Plan cleanup/capacity before the configured ~90% scheduling boundary.",
                 "__dashboardUid__": "k8s-longhorn-scheduling",
                 "__panelId__": "8"
@@ -220,6 +223,9 @@ data:
               },
               "annotations": {
                 "summary": "Longhorn disk usage near the replica scheduling limit",
+                "notification_detail": "Check disk reservations and free capacity; new replicas may be blocked.",
+                "notification_value": "{{ with $values.B }}{{ printf \"%.1f\" .Value }}%{{ end }}",
+                "notification_threshold": "Trigger: >72% for 2m",
                 "description": "Disk {{ $labels.disk }} on {{ $labels.node }} has used {{ printf \"%.1f\" $values.B.Value }}% for 2m. Longhorn may already block new replicas due to reservations or scheduled capacity.",
                 "__dashboardUid__": "k8s-longhorn-scheduling",
                 "__panelId__": "8"
@@ -324,6 +330,7 @@ data:
               },
               "annotations": {
                 "summary": "Longhorn disk cannot schedule new replicas",
+                "notification_detail": "New replicas cannot be scheduled. Check Longhorn disk conditions and free space.",
                 "description": "Disk {{ $labels.disk }} on {{ $labels.node }} is not schedulable. {{ if $labels.condition_reason }}Reason: {{ $labels.condition_reason }}. {{ end }}Inspect Longhorn Nodes, disk conditions and physical space.",
                 "__dashboardUid__": "k8s-longhorn-scheduling",
                 "__panelId__": "7"
@@ -428,6 +435,7 @@ data:
               },
               "annotations": {
                 "summary": "Longhorn disk is not ready",
+                "notification_detail": "Check the disk mount and Longhorn disk status.",
                 "description": "Disk {{ $labels.disk }} on {{ $labels.node }} is not ready. {{ if $labels.condition_reason }}Reason: {{ $labels.condition_reason }}. {{ end }}Check mount and Longhorn disk status.",
                 "__dashboardUid__": "k8s-longhorn-scheduling",
                 "__panelId__": "7"
@@ -532,6 +540,7 @@ data:
               },
               "annotations": {
                 "summary": "Longhorn node is not ready",
+                "notification_detail": "Longhorn node is not ready. Check Longhorn node health.",
                 "description": "Node {{ $labels.node }} is not Longhorn Ready. {{ if $labels.condition_reason }}Reason: {{ $labels.condition_reason }}. {{ end }}This differs from the Kubernetes node Ready condition.",
                 "__dashboardUid__": "k8s-longhorn-scheduling",
                 "__panelId__": "6"
@@ -636,6 +645,7 @@ data:
               },
               "annotations": {
                 "summary": "Longhorn node scheduling is blocked",
+                "notification_detail": "Check Longhorn scheduling and Kubernetes cordon state.",
                 "description": "Node {{ $labels.node }} has a Longhorn scheduling condition disabled. {{ if $labels.condition_reason }}Reason: {{ $labels.condition_reason }}. {{ end }}Check Longhorn node scheduling and Kubernetes cordon state.",
                 "__dashboardUid__": "k8s-longhorn-scheduling",
                 "__panelId__": "6"
@@ -740,6 +750,9 @@ data:
               },
               "annotations": {
                 "summary": "Longhorn has fewer than three replica-schedulable nodes",
+                "notification_detail": "Limited replica placement headroom.",
+                "notification_value": "{{ with $values.B }}{{ printf \"%.0f\" .Value }} / 3 replica-schedulable nodes{{ end }}",
+                "notification_threshold": "Trigger: <3 for 3m",
                 "description": "Only {{ printf \"%.0f\" $values.B.Value }} of three configured Longhorn worker nodes are ready, allowed and have a schedulable disk. Two-replica volumes have little placement headroom.",
                 "__dashboardUid__": "k8s-longhorn-scheduling",
                 "__panelId__": "3"
@@ -844,6 +857,7 @@ data:
               },
               "annotations": {
                 "summary": "Longhorn volume is degraded",
+                "notification_detail": "Check replica count, rebuild progress and disk availability.",
                 "description": "Volume {{ $labels.volume }} is degraded. {{ if $labels.pvc }}PVC: {{ $labels.pvc_namespace }}/{{ $labels.pvc }}. {{ end }}Check replica count, rebuild progress and disk availability.",
                 "__dashboardUid__": "k8s-longhorn-scheduling",
                 "__panelId__": "5"
@@ -948,6 +962,7 @@ data:
               },
               "annotations": {
                 "summary": "Longhorn volume is faulted",
+                "notification_detail": "Volume faulted. Investigate availability immediately.",
                 "description": "Volume {{ $labels.volume }} is faulted. {{ if $labels.pvc }}PVC: {{ $labels.pvc_namespace }}/{{ $labels.pvc }}. {{ end }}Investigate volume availability immediately.",
                 "__dashboardUid__": "k8s-longhorn-scheduling",
                 "__panelId__": "5"
@@ -1052,6 +1067,7 @@ data:
               },
               "annotations": {
                 "summary": "Longhorn manager scrape has failed",
+                "notification_detail": "Metrics scrape failed; check Longhorn manager reachability.",
                 "description": "Metrics scrape failed for {{ $labels.instance }} (manager node {{ $labels.manager_node }}). This can hide node or disk scheduling problems.",
                 "__dashboardUid__": "k8s-longhorn-scheduling",
                 "__panelId__": "11"
@@ -1156,6 +1172,9 @@ data:
               },
               "annotations": {
                 "summary": "Fewer than three Longhorn manager endpoints discovered",
+                "notification_detail": "Check manager DaemonSet, endpoints and network policies.",
+                "notification_value": "{{ with $values.B }}{{ printf \"%.0f\" .Value }} / 3 discovered manager endpoints{{ end }}",
+                "notification_threshold": "Trigger: <3 for 5m",
                 "description": "Prometheus sees {{ printf \"%.0f\" $values.B.Value }} manager scrape targets, but three worker managers are expected from the repository's node selectors. Check DaemonSet, endpoints and network policies.",
                 "__dashboardUid__": "k8s-longhorn-scheduling",
                 "__panelId__": "11"

@@ -56,8 +56,8 @@ contact = yaml.safe_load(read('alerting-contact-points-configmap.yaml')['data'][
 receiver = contact['receivers'][0]
 assert contact['name'] == 'discord-primary' and receiver['disableResolveMessage'] is False
 assert receiver['settings']['url'] == '$GRAFANA_DISCORD_WEBHOOK_URL'
-for text in ['.Status', '.Labels.alertname', '.Labels.instance', '.Labels.severity', '.Annotations.summary', '.Annotations.description', '.DashboardURL']:
-    assert text in receiver['settings']['message']
+# Template behavior is covered by test-grafana-discord-template.py.
+assert receiver['settings']['message'] == '{{ template "homelab.discord.message" . }}'
 policy = yaml.safe_load(read('alerting-notification-policies-configmap.yaml')['data']['notification-policies.yaml'])['policies'][0]
 assert policy['receiver'] == 'discord-primary' and policy['group_by'] == ['alertname', 'instance']
 print('Grafana alert references, thresholds, label-preserving expressions, mounts, and Discord wiring: PASS', flush=True)

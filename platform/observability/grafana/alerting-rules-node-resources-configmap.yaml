@@ -86,6 +86,9 @@ data:
           component: node-resources
           engine: grafana
         annotations:
+          notification_detail: "Check CPU consumers and capacity."
+          notification_value: "{{ with $values.B }}{{ printf \"%.1f\" .Value }}%{{ end }}"
+          notification_threshold: "Trigger: >90% for 30m"
           summary: CPU usage is high on {{ $labels.instance }}
           description: 'CPU usage has remained > 90% for 30m. Current usage: {{ printf
             "%.1f" $values.B.Value }}%. Node: {{ $labels.node }}; instance: {{ $labels.instance
@@ -164,6 +167,9 @@ data:
           component: node-resources
           engine: grafana
         annotations:
+          notification_detail: "Check memory consumers and available capacity."
+          notification_value: "{{ with $values.B }}{{ printf \"%.1f\" .Value }}%{{ end }}"
+          notification_threshold: "Trigger: >85% for 4h"
           summary: Memory usage is high on {{ $labels.instance }}
           description: 'Memory usage has remained > 85% for 4h. Current usage: {{ printf
             "%.1f" $values.B.Value }}%. Node: {{ $labels.node }}; instance: {{ $labels.instance
@@ -242,6 +248,9 @@ data:
           component: node-resources
           engine: grafana
         annotations:
+          notification_detail: "Check root filesystem usage and free capacity."
+          notification_value: "{{ with $values.B }}{{ printf \"%.1f\" .Value }}%{{ end }}"
+          notification_threshold: "Trigger: >70% for 4h"
           summary: Root disk usage is high on {{ $labels.instance }}
           description: 'Root disk usage has remained > 70% for 4h. Current usage: {{ printf
             "%.1f" $values.B.Value }}%. Node: {{ $labels.node }}; instance: {{ $labels.instance
