@@ -51,8 +51,9 @@ one disk both Ready and Schedulable. The dashboard's eligibility metric is
 cluster-wide; table and disk charts can be filtered by node. An empty result
 is not a healthy zero. Longhorn `condition_reason` is shown when supplied.
 
-**Warning about 75%:** The cluster's observed setting is described as a
-25% minimum-free-space threshold; this cannot be interpreted as an exact
+**Warning about 90%:** The GitOps-managed minimum-free-space threshold is 10%,
+allowing replica scheduling up to approximately 90% disk usage. This cannot be
+interpreted as an exact
 `longhorn_disk_usage_bytes / longhorn_disk_capacity_bytes` cut-off in all
 circumstances. Storage reservations, thin provisioning, the replica's requested
 size, and scheduled bytes can all make a disk unschedulable earlier. The

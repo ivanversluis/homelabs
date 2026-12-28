@@ -116,7 +116,7 @@ data:
               },
               "annotations": {
                 "summary": "Longhorn disk usage approaching replica scheduling limit",
-                "description": "Longhorn disk {{ $labels.disk }} on {{ $labels.node }} has used {{ printf \"%.1f\" $values.B.Value }}% for 10m. Plan cleanup/capacity before the default ~75% scheduling boundary.",
+                "description": "Longhorn disk {{ $labels.disk }} on {{ $labels.node }} has used {{ printf \"%.1f\" $values.B.Value }}% for 10m. Plan cleanup/capacity before the configured ~90% scheduling boundary.",
                 "__dashboardUid__": "k8s-longhorn-scheduling",
                 "__panelId__": "8"
               }
