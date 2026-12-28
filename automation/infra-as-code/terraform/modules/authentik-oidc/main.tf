@@ -54,7 +54,7 @@ resource "authentik_provider_oauth2" "provider" {
   authorization_flow = data.authentik_flow.authorization.id
   invalidation_flow  = data.authentik_flow.invalidation.id
   client_id          = random_id.client_id.hex
-  client_type        = "confidential"
+  client_type        = var.client_type
   signing_key        = data.authentik_certificate_key_pair.signing.id
   property_mappings  = [for s in data.authentik_property_mapping_provider_scope.scopes : s.ids[0]]
 
@@ -68,6 +68,7 @@ resource "authentik_provider_oauth2" "provider" {
 
   access_token_validity   = var.access_token_validity
   refresh_token_threshold = var.refresh_token_threshold
+  refresh_token_validity  = var.refresh_token_validity
   sub_mode                = var.sub_mode
 
   lifecycle {

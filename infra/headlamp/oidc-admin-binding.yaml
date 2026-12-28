@@ -8,5 +8,5 @@ roleRef:
   name: cluster-admin
 subjects:
   - kind: Group
-    name: system:authenticated
+    name: Headlamp Admins
     apiGroup: rbac.authorization.k8s.io

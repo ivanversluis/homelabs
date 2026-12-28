@@ -127,3 +127,9 @@ output "termix" {
     cloudflare_origin = module.termix.cloudflare_origin_service
   }
 }
+
+output "kubernetes_cli_client_id" {
+  description = "Kubernetes CLI public OIDC client ID (no client secret)."
+  value       = module.kubernetes-cli.client_id
+  sensitive   = true
+}

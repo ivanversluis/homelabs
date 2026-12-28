@@ -1,0 +1,132 @@
+"""Offline contract checks; the live authorization matrix is in the runbook."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import unittest
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[3]
+CLI = ROOT / "infra/kubernetes-cli"
+HEADLAMP = ROOT / "infra/headlamp"
+TF = ROOT / "automation/infra-as-code/terraform"
+HEADLAMP_ISSUER = "https://auth.example.invalid/application/o/headlamp/"
+CLI_ISSUER = "https://auth.example.invalid/application/o/kubernetes-cli/"
+
+
+def read_yaml(path):
+    return yaml.safe_load(path.read_text())
+
+
+def render(headlamp=HEADLAMP_ISSUER, cli=CLI_ISSUER, headlamp_id="web-client", cli_id="native-client"):
+    return subprocess.run(
+        ["jq", "-n", "--arg", "headlamp_issuer", headlamp, "--arg", "cli_issuer", cli,
+         "--arg", "headlamp_client_id", headlamp_id, "--arg", "cli_client_id", cli_id,
+         "-f", str(CLI / "authentication-config.jq")],
+        capture_output=True, text=True, check=False,
+    )
+
+
+class OidcContract(unittest.TestCase):
+    def test_flux_includes_both_sets(self):
+        resources = read_yaml(ROOT / "infra/kustomization.yaml")["resources"]
+        self.assertIn("headlamp/", resources)
+        self.assertIn("kubernetes-cli/", resources)
+        self.assertIn("oidc-viewer-binding.yaml", read_yaml(HEADLAMP / "kustomization.yaml")["resources"])
+        self.assertIn("oidc-admin-binding.yaml", read_yaml(HEADLAMP / "kustomization.yaml")["resources"])
+        self.assertEqual(set(read_yaml(CLI / "kustomization.yaml")["resources"]), {
+            "kubernetes-cli-oidc-admin-binding.yaml", "kubernetes-cli-oidc-viewer-binding.yaml",
+        })
+
+    def test_explicit_groups_only(self):
+        expected = [
+            (HEADLAMP / "oidc-admin-binding.yaml", "headlamp-oidc-admin", "cluster-admin", "Headlamp Admins"),
+            (HEADLAMP / "oidc-viewer-binding.yaml", "headlamp-oidc-viewer", "view", "Headlamp Viewers"),
+            (CLI / "kubernetes-cli-oidc-admin-binding.yaml", "kubernetes-cli-oidc-admin", "cluster-admin", "oidc:kubernetes-cli:Kubernetes CLI Admins"),
+            (CLI / "kubernetes-cli-oidc-viewer-binding.yaml", "kubernetes-cli-oidc-viewer", "view", "oidc:kubernetes-cli:Kubernetes CLI Viewers"),
+        ]
+        for path, name, role, group in expected:
+            with self.subTest(path=path.name):
+                obj = read_yaml(path)
+                self.assertEqual(obj["kind"], "ClusterRoleBinding")
+                self.assertEqual(obj["metadata"]["name"], name)
+                self.assertEqual(obj["roleRef"], {"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": role})
+                self.assertEqual(obj["subjects"], [{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": group}])
+
+    def test_distinct_issuers_audiences_and_mappings(self):
+        result = render()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        obj = json.loads(result.stdout)
+        self.assertEqual(obj["apiVersion"], "apiserver.config.k8s.io/v1")
+        self.assertEqual(obj["kind"], "AuthenticationConfiguration")
+        headlamp, cli = obj["jwt"]
+        self.assertEqual(headlamp["issuer"], {"url": HEADLAMP_ISSUER, "audiences": ["web-client"]})
+        self.assertEqual(cli["issuer"], {"url": CLI_ISSUER, "audiences": ["native-client"]})
+        self.assertEqual(headlamp["claimMappings"]["username"], {"claim": "preferred_username", "prefix": HEADLAMP_ISSUER + "#"})
+        self.assertEqual(headlamp["claimMappings"]["groups"], {"claim": "groups", "prefix": ""})
+        self.assertEqual(cli["claimMappings"]["groups"], {"claim": "groups", "prefix": "oidc:kubernetes-cli:"})
+        self.assertEqual(cli["claimMappings"]["uid"], {"claim": "sub"})
+        self.assertIn("Kubernetes CLI Admins", cli["claimValidationRules"][0]["expression"])
+        self.assertIn("Kubernetes CLI Viewers", cli["claimValidationRules"][0]["expression"])
+        self.assertIn("oidc:kubernetes-cli:", headlamp["userValidationRules"][1]["expression"])
+
+    def test_reject_invalid_issuer_or_client(self):
+        for args in [
+            {"headlamp": HEADLAMP_ISSUER.replace("https:", "http:")},
+            {"cli": HEADLAMP_ISSUER},
+            {"cli": CLI_ISSUER.replace("auth.", "other.")},
+            {"headlamp_id": ""},
+            {"cli_id": "web-client"},
+        ]:
+            with self.subTest(args=args):
+                self.assertNotEqual(render(**args).returncode, 0)
+
+    def test_runbook_shell_syntax(self):
+        blocks = re.findall(r"~~~bash\n(.*?)\n~~~", (CLI / "README.md").read_text(), re.S)
+        self.assertGreater(len(blocks), 10)
+        for i, block in enumerate(blocks):
+            with self.subTest(block=i):
+                result = subprocess.run(["bash", "-n"], input=block, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_manual_static_manifest_stage(self):
+        blocks = re.findall(r"~~~bash\n(.*?)\n~~~", (CLI / "README.md").read_text(), re.S)
+        stage = next(block for block in blocks if block.startswith("sed -E")).split("\ndiff -u", 1)[0]
+        with tempfile.TemporaryDirectory() as work:
+            old = Path(work) / "kube-apiserver.yaml"
+            old.write_text(
+                "apiVersion: v1\nkind: Pod\nspec:\n  containers:\n  - command:\n"
+                "    - kube-apiserver\n    - --authorization-mode=Node,RBAC\n"
+                "    - --oidc-issuer-url=https://auth.example.invalid/application/o/headlamp/\n"
+                "    - --oidc-client-id=web-client\n    - --oidc-username-claim=preferred_username\n"
+                "    - --oidc-groups-claim=groups\n    - --secure-port=6443\n"
+            )
+            subprocess.run(["bash", "-e", "-c", stage], env={**os.environ, "BACKUP": work}, check=True)
+            result = read_yaml(Path(work) / "kube-apiserver-next.yaml")
+            self.assertEqual(result["spec"]["containers"][0]["command"], [
+                "kube-apiserver", "--authorization-mode=Node,RBAC",
+                "--authentication-config=/etc/kubernetes/pki/oidc/authentication.json", "--secure-port=6443",
+            ])
+
+    def test_native_client_contract(self):
+        native = (TF / "deployments/kubernetes-cli/main.tf").read_text()
+        generic = (TF / "modules/authentik-oidc/main.tf").read_text()
+        variables = (TF / "modules/authentik-oidc/variables.tf").read_text()
+        self.assertIn('client_type = "public"', native)
+        self.assertIn('["http://localhost:8000"]', native)
+        self.assertIn('["authorization_code", "refresh_token"]', native)
+        self.assertIn('scope-offline_access', native)
+        self.assertIn("bind_groups_to_application = true", native)
+        self.assertRegex(generic, r"client_type\s*=\s*var\.client_type")
+        self.assertRegex(variables, r'(?s)variable "client_type".*?default\s*=\s*"confidential"')
+        self.assertNotIn("cloudflare-published-app", native)
+        self.assertNotIn("vault-app-secret", native)
+        self.assertNotIn("client_secret", native)
+
+
+if __name__ == "__main__":
+    unittest.main()
