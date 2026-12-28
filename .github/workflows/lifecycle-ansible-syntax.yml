@@ -96,3 +96,6 @@ jobs:
           bash -n scripts/lifecycle/run-firmware-inventory-report.sh
           python scripts/lifecycle/tests/firmware.py
           python scripts/lifecycle/tests/firmware-transport.py
+
+      - name: Test Kubernetes OIDC lifecycle and VM access policy
+        run: python scripts/lifecycle/tests/kubernetes-oidc.py

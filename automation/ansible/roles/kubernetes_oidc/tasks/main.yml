@@ -1,0 +1,54 @@
+---
+- name: Require exactly one control-plane host and an explicit limit for changes
+  ansible.builtin.assert:
+    that:
+      - ansible_play_hosts_all | length == 1
+      - inventory_hostname in groups['control_plane']
+      - oidc_action in ['audit', 'plan', 'configure', 'persist']
+      - oidc_action not in ['configure', 'persist'] or (ansible_limit | default('')) == inventory_hostname
+      - oidc_action not in ['configure', 'persist'] or not ansible_check_mode
+      - oidc_action not in ['configure', 'persist'] or lookup('ansible.builtin.env', 'OIDC_APPLY') == 'yes'
+      - oidc_action not in ['configure', 'persist'] or lookup('ansible.builtin.env', 'OIDC_APPROVED_NODE') == inventory_hostname
+      - oidc_action not in ['configure', 'persist'] or lookup('ansible.builtin.env', 'OIDC_RECOVERY_CONFIRMED') == 'yes'
+      - oidc_action != 'configure' or lookup('ansible.builtin.env', 'OIDC_RUNTIME_TESTED') == 'yes'
+      - oidc_action != 'persist' or lookup('ansible.builtin.env', 'OIDC_LOGINS_CONFIRMED') == 'yes'
+    fail_msg: >-
+      Require one control-plane node, explicit change approval and recovery access;
+      configure also requires independent runtime validation, persist requires
+      fresh successful logins to both OIDC providers.
+
+- name: Check host dependencies (no automatic package installation)
+  ansible.builtin.command:
+    argv: [python3, -c, "import yaml, shutil; assert all(shutil.which(x) for x in ('jq', 'curl', 'kubectl', 'kubeadm'))"]
+  changed_when: false
+  check_mode: false
+
+- name: Inspect or reconcile kubeadm OIDC configuration privately
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../scripts/kubernetes-oidc.py') }}"
+    stdin: >-
+      {{ {'action': oidc_action,
+          'renderer': lookup('ansible.builtin.file', playbook_dir ~ '/../../../infra/kubernetes-cli/authentication-config.jq'),
+          'cli_client_id': lookup('ansible.builtin.env', 'OIDC_CLI_CLIENT_ID'),
+          'approved': lookup('ansible.builtin.env', 'OIDC_APPLY') == 'yes',
+          'recovery_confirmed': lookup('ansible.builtin.env', 'OIDC_RECOVERY_CONFIRMED') == 'yes',
+          'runtime_tested': lookup('ansible.builtin.env', 'OIDC_RUNTIME_TESTED') == 'yes',
+          'logins_confirmed': lookup('ansible.builtin.env', 'OIDC_LOGINS_CONFIRMED') == 'yes'} | to_json }}
+  register: oidc_result
+  no_log: true
+  check_mode: false
+  failed_when: false
+  changed_when: "'CHANGED' in (oidc_result.stdout_lines | default([]))"
+
+- name: Show only sanitized authentication status
+  ansible.builtin.debug:
+    msg: "{{ oidc_result.stdout_lines | default([]) }}"
+
+- name: Require successful authentication operation
+  ansible.builtin.assert:
+    that:
+      - oidc_result.rc == 0
+    fail_msg: Authentication operation stopped; see sanitized status and inspect host privately.
