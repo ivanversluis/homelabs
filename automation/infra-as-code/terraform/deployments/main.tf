@@ -57,6 +57,11 @@ module "headlamp" {
   cloudflare_team_name  = local.cf.team_name
 }
 
+# Native Kubernetes CLI client: no ingress, Vault secret, or Cloudflare route.
+module "kubernetes-cli" {
+  source = "./kubernetes-cli"
+}
+
 module "openwebui" {
   source                = "./openwebui"
   domain                = var.domain

@@ -99,3 +99,20 @@ variable "bind_groups_to_application" {
   type        = bool
   default     = false
 }
+
+variable "client_type" {
+  description = "OAuth2 client type. Public is for native clients using PKCE; existing web apps remain confidential."
+  type        = string
+  default     = "confidential"
+
+  validation {
+    condition     = contains(["confidential", "public"], var.client_type)
+    error_message = "client_type must be confidential or public."
+  }
+}
+
+variable "refresh_token_validity" {
+  description = "Refresh token validity; null preserves the provider default for existing applications."
+  type        = string
+  default     = null
+}
