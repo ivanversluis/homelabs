@@ -221,8 +221,30 @@ Stop on failure. Review the rendered JSON locally; it contains private runtime
 metadata, never commit it. The renderer preserves the legacy Headlamp username
 prefix (issuer plus #), unprefixed groups and original audience; it rejects
 reserved and CLI-prefixed Headlamp groups. The new issuer has its own audience
-and prefixed groups; a CLI group is mandatory. The API server will still
+and prefixed groups; a CLI group is mandatory, enforced by a CEL user validation
+rule on the typed, mapped groups after claim mapping. Do not iterate directly
+on the untyped JWT groups claim: the v1.36 API server rejects that expression
+at startup. The API server will still
 accept certificate and service-account authentication.
+
+Before touching the live static manifest, run the real API server CEL
+compilation regression test on an isolated workstation (not the control plane).
+Obtain the official kube-apiserver binary matching the cluster version, verify
+its published checksum, and point the test at that executable:
+
+~~~bash
+read -r -p "Verified kube-apiserver binary (absolute path): " KUBE_APISERVER_BINARY
+export KUBE_APISERVER_BINARY
+python3 infra/kubernetes-cli/tests/test_oidc_contract.py OidcContract.test_runtime_cel_compilation
+~~~
+
+The test uses synthetic loopback issuers and no working etcd; it must reach
+OIDC initialization without an authentication configuration error. It checks
+the renderer against the actual API server's CEL compiler, not live issuer
+reachability, readiness, or RBAC. Stop if it fails or cannot be run. For an
+initial migration or an API server version change, also test the configuration
+on a non-production API server with independent etcd. Do not point test
+processes at production storage.
 
 Prepare the static pod and persistent kubeadm configuration before activating:
 
