@@ -10,4 +10,4 @@ spec:
   volumeName: pvc-f22170b9-524a-420c-ba50-ff03d055120f
   resources:
     requests:
-      storage: 2Gi
+      storage: 500MiB
