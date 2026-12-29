@@ -39,9 +39,9 @@ def collect(data):
 
 
 def validate_checkout(root):
-    for path, prefix in TARGETS.values():
+    for path, _ in TARGETS.values():
         versions = re.findall(r'^\s+version:\s*["\']?([^"\'\s#]+)', (root / path).read_text(), re.M)
-        if len(versions) != 1 or not VERSION.fullmatch(versions[0]) or not versions[0].startswith(prefix):
+        if len(versions) != 1 or not VERSION.fullmatch(versions[0]):
             raise ValueError(f"{path}: exact reviewed chart pin required")
 
 

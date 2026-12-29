@@ -1,5 +1,6 @@
 import importlib.util
 import unittest
+import tempfile
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("pins", Path(__file__).resolve().parents[1] / "collect-helm-chart-pins.py")
@@ -21,6 +22,18 @@ def fixture():
 class PinTests(unittest.TestCase):
     def test_healthy(self):
         self.assertEqual(len(pins.collect(fixture())), len(pins.TARGETS))
+
+    def test_validate_exact_pins_without_freezing_future_versions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for path, _ in pins.TARGETS.values():
+                file = root / path
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text('  version: "999.1.2"\n')
+            pins.validate_checkout(root)
+            file.write_text('  version: "999.*"\n')
+            with self.assertRaises(ValueError):
+                pins.validate_checkout(root)
 
     def test_unhealthy(self):
         data = fixture()
