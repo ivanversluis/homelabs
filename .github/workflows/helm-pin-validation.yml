@@ -1,0 +1,20 @@
+name: Helm chart pin validation
+on:
+  pull_request:
+    paths:
+      - "platform/**"
+      - "services/**"
+      - "scripts/lifecycle/collect-helm-chart-pins.py"
+      - "scripts/lifecycle/tests/test_helm_chart_pins.py"
+      - ".github/workflows/helm-pin-validation.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          python3 scripts/lifecycle/tests/test_helm_chart_pins.py
+          python3 scripts/lifecycle/collect-helm-chart-pins.py --validate-checkout
