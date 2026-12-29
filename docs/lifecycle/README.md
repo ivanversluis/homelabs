@@ -21,6 +21,8 @@ The maintenance process itself is now reusable rather than being a one-off recov
 
 ## Start here
 
+- [Software lifecycle audit](./software-lifecycle.md) — daily upstream release and support reporting, local drift checks and metrics output.
+
 - [Firmware lifecycle](./firmware-lifecycle.md) — weekly BIOS/device firmware inventory and supervised upgrade workflow.
 
 - [Intel vPro / AMT recovery](./vpro-amt.md) — manual ACM provisioning, inventory and post-provisioning reconciliation.
