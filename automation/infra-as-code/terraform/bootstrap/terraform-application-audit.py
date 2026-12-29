@@ -277,6 +277,10 @@ def oidc_declarations(deploy=DEPLOY):
         subdomain = re.search(r'\bsubdomain\s*=\s*"([a-z0-9-]+)"', text)
         if not slug:
             continue
+        # Native Kubernetes CLI OIDC is deliberately not a published alias.
+        # Keep unknown non-published declarations fail-closed.
+        if not subdomain and file.parent.name == "kubernetes-cli" and slug[1] == "kubernetes-cli":
+            continue
         if not subdomain and file.parent.name != "gatus":
             raise Unavailable("unsupported-inventory")
         alias = subdomain[1] if subdomain else "gatus"
