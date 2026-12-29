@@ -9,6 +9,9 @@
 #
 # --quick       Only test DNS + cross-ns deny (skip internet tests)
 # --namespace   Test a single namespace instead of all
+# Optional Termix LAN checks: TERMIX_SSH_TARGET (TCP/22),
+# TERMIX_SSH_8022_TARGET (TCP/8022), TERMIX_VNC_TARGET (TCP/5900).
+# Supply trusted, listening private LAN targets at runtime; do not commit them.
 # ============================================================================
 set -euo pipefail
 
@@ -162,6 +165,23 @@ test_internet() {
   fi
 }
 
+# test_termix_lan <target> <port> <description>
+# No positives are inferred from absent hosts; mark optional checks skipped.
+test_termix_lan() {
+  local target="$1" port="$2" desc="$3"
+  if $QUICK; then
+    SKIP=$((SKIP + 1))
+    RESULTS+=("$(printf " ${YELLOW}⊘${NC}  %-25s  %-6s  %-45s" "termix" "skip" "$desc (--quick)")")
+    return
+  fi
+  if [[ -z "$target" ]]; then
+    SKIP=$((SKIP + 1))
+    RESULTS+=("$(printf " ${YELLOW}⊘${NC}  %-25s  %-6s  %-45s" "termix" "skip" "$desc (no target)")")
+    return
+  fi
+  test_conn termix "$desc" allow nc -z -w "$TIMEOUT_ALLOW" "$target" "$port"
+}
+
 # test_apiserver <namespace> <expect>
 test_apiserver() {
   local ns="$1" expect="$2"
@@ -264,11 +284,16 @@ test_ns() {
       ;;
 
     termix)
-      print_section "termix — SSH client, SSH everywhere"
+      print_section "termix — private LAN SSH and VNC, no direct internet"
       test_dns "$ns"
       test_cross_ns_deny "$ns"
-      test_internet "$ns" 22 tcp allow
+      test_internet "$ns" 22 tcp deny
+      test_internet "$ns" 80 tcp deny
       test_internet "$ns" 443 tcp deny
+      test_internet "$ns" 53 tcp deny
+      test_termix_lan "${TERMIX_SSH_TARGET:-}" 22 "Private LAN SSH TCP/22"
+      test_termix_lan "${TERMIX_SSH_8022_TARGET:-}" 8022 "Private LAN SSH TCP/8022"
+      test_termix_lan "${TERMIX_VNC_TARGET:-}" 5900 "Private LAN VNC TCP/5900"
       flush_results
       ;;
 

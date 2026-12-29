@@ -18,10 +18,18 @@ spec:
       labels:
         app: termix
     spec:
+      terminationGracePeriodSeconds: 60
       containers:
         - name: termix
-          image: ghcr.io/lukegus/termix:2.9.1
+          image: ghcr.io/termix-ssh/termix:26.12.2
           imagePullPolicy: IfNotPresent
+          # Upstream launcher starts with root to prepare the existing data
+          # directory and isolate plugin users; keep only its documented capabilities.
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETUID", "SETGID", "KILL"]
           ports:
             - containerPort: 3000
               name: http
@@ -30,6 +38,12 @@ spec:
               value: "3000"
             - name: TZ
               value: 'Europe/Amsterdam'
+            # The standard image bundles native VNC; no guacd sidecar.
+            - name: REMOTE_DESKTOP_ENGINE
+              value: "builtin"
+            # Disable anonymous usage reporting at the server level.
+            - name: ENABLE_TELEMETRY
+              value: "false"
             - name: OIDC_CLIENT_ID
               valueFrom:
                 secretKeyRef:
@@ -56,23 +70,23 @@ spec:
               value: "openid email profile offline_access"
             - name: OIDC_CALLBACK_URL
               value: "https://termix.${DOMAIN}/users/oidc/callback"
-          # Allow the one-time database/plugin migration to finish before liveness checks.
+          # Allow database/plugin initialization to finish before liveness checks.
           startupProbe:
             httpGet:
-              path: /health
+              path: /health/ready
               port: http
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 60
           readinessProbe:
             httpGet:
-              path: /health
+              path: /health/ready
               port: http
             periodSeconds: 10
             timeoutSeconds: 5
           livenessProbe:
             httpGet:
-              path: /health
+              path: /health/live
               port: http
             periodSeconds: 20
             timeoutSeconds: 5
