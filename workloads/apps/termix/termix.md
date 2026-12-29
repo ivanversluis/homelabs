@@ -181,14 +181,20 @@ the enforcement boundary for other traffic.
 | --- | --- | --- |
 | RFC1918 private LANs, excluding cluster Pod and Service CIDRs | 22, 8022 | SSH |
 | Same private LAN scope | 5900 | Standard VNC |
+| Debian Bookworm virt-launcher in the vms namespace | 22 | SSH via internal Service and MetalLB VIP |
 | Kong namespace | 8000, 8443 | Authentik OIDC via existing ingress |
 | kube-system namespace | 53 TCP/UDP | Existing DNS |
 
 This allows the three RFC1918 ranges, not just a single VLAN: narrow them
 to approved management CIDRs or individual hosts in a later change if
 appropriate. The cluster Pod and Service CIDRs are excluded from the LAN
-rules to avoid adding cross-namespace SSH/VNC access. Actual connectivity
-also depends on routing, downstream firewalls and listening services. A
+rules to avoid adding broad cross-namespace SSH/VNC access. A separate
+selector-based rule permits only TCP/22 to the Debian Bookworm virt-launcher
+pod in the vms namespace, whose ingress policy already allows Termix. Both
+its ClusterIP and MetalLB LoadBalancer address translate to that pod on
+Calico's iptables dataplane; the LAN CIDR rule alone does not permit the
+translated destination. Other Kubernetes SSH destinations remain denied
+unless explicitly allowed. Actual connectivity also depends on routing, downstream firewalls and listening services. A
 private-only policy does not stop DNS recursion or traffic relayed by an
 allowed internal SSH host or gateway. Enforce those constraints at the
 resolver, gateway and destination hosts if required. The node's container
@@ -249,8 +255,11 @@ Run the Termix-specific network policy checks from a management shell:
 ./scripts/zero-trust-validate.sh --namespace termix
 ```
 
-For positive tests, supply actual trusted LAN hostnames interactively or via
-private environment values:
+The full test includes the Debian VM SSH Service DNS name and the MetalLB
+IP(s) discovered from its LoadBalancer status; the VM must be running and
+listening on TCP/22. No VIP is hardcoded. For additional positive tests,
+supply actual trusted LAN hostnames interactively or via private environment
+values:
 
 ```bash
 read -r -p "SSH TCP/22 target (blank to skip): " TERMIX_SSH_TARGET
@@ -277,6 +286,12 @@ termix_tcp() {
     s.once("error", e => { console.error(e.code || e.message); process.exitCode = 1; });
   ' -- "$1" "$2"
 }
+termix_tcp debian-bookworm-ssh.vms.svc.cluster.local 22
+kubectl -n vms get svc debian-bookworm-ssh
+VM_VIPS=$(kubectl -n vms get svc debian-bookworm-ssh \
+  -o jsonpath='{.status.loadBalancer.ingress[*].ip}')
+for vip in $VM_VIPS; do termix_tcp "$vip" 22; done
+
 read -r -p "Approved internal SSH host: " SSH_HOST
 termix_tcp "$SSH_HOST" 22
 termix_tcp "$SSH_HOST" 8022

@@ -79,6 +79,30 @@ spec:
         - protocol: TCP
           port: 8022
 ---
+# The VM's ClusterIP and MetalLB VIP both DNAT to the virt-launcher pod.
+# Allow only the Debian VM SSH backend, not the cluster Pod/Service CIDRs.
+# The vms namespace already permits TCP/22 ingress from Termix.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-debian-bookworm-ssh
+  namespace: termix
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: vms
+          podSelector:
+            matchLabels:
+              app: debian-bookworm
+              kubevirt.io: virt-launcher
+      ports:
+        - protocol: TCP
+          port: 22
+---
 # Native standard VNC to private LAN endpoints only. Do not open Intel AMT's
 # authenticated redirection ports: the Termix VNC engine is not an AMT proxy.
 apiVersion: networking.k8s.io/v1
