@@ -16,7 +16,7 @@ spec:
         app.kubernetes.io/name: promtail
         app.kubernetes.io/component: log-collector
       annotations:
-        checksum/config: "promtail-config"
+        checksum/config: "promtail-config-node-local-v2"
     spec:
       serviceAccountName: promtail
       tolerations:
@@ -31,6 +31,11 @@ spec:
           image: grafana/promtail:3.6.11
           args:
             - '-config.file=/etc/promtail/promtail.yaml'
+          env:
+            - name: HOSTNAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
           ports:
             - name: http
               containerPort: 9080

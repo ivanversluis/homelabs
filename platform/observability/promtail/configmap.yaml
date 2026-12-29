@@ -24,7 +24,7 @@ data:
         timeout: 10s
 
     scrape_configs:
-      # Collect logs from all pods
+      # Collect logs from explicitly selected namespaces on the local node
       - job_name: kubernetes-pods
         kubernetes_sd_configs:
           - role: pod
@@ -39,10 +39,13 @@ data:
                     level:
         relabel_configs:
           # Keep pods from firewall-manager namespaces, observability, and kube-system
-          # Broad enough to always find some logs (prevents readiness probe failures)
           - source_labels: [__meta_kubernetes_namespace]
             regex: (firewall-manager-.*|observability|kube-system|flux-system)
             action: keep
+
+          # Each DaemonSet collector tails only files on its own node.
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: __host__
 
           # Use pod name as instance label
           - source_labels: [__meta_kubernetes_pod_name]
