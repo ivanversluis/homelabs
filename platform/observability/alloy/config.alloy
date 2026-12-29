@@ -1,0 +1,78 @@
+// Node-local containerd CRI logs; retain the existing Promtail labels and scope.
+discovery.kubernetes "pods" {
+  role = "pod"
+  selectors {
+    role = "pod"
+    field = "spec.nodeName=" + sys.env("NODE_NAME")
+  }
+}
+
+discovery.relabel "pods" {
+  targets = discovery.kubernetes.pods.targets
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    regex = "(firewall-manager-.*|observability|kube-system|flux-system)"
+    action = "keep"
+  }
+  rule {
+    target_label = "job"
+    replacement = "kubernetes-pods"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label = "instance"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    target_label = "namespace"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_container_name"]
+    target_label = "container"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+    target_label = "app"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_component"]
+    target_label = "component"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_uid", "__meta_kubernetes_pod_container_name"]
+    separator = "/"
+    target_label = "__path__"
+    replacement = "/var/log/pods/*$1/*.log"
+  }
+  rule {
+    action = "labelkeep"
+    regex = "__path__|job|instance|namespace|container|app|component"
+  }
+}
+loki.source.file "pods" {
+  targets = discovery.relabel.pods.output
+  forward_to = [loki.process.pods.receiver]
+  // On first cutover, replay retained files rather than intentionally lose logs.
+  tail_from_end = false
+  file_match {
+    enabled = true
+  }
+}
+loki.process "pods" {
+  forward_to = [loki.write.local.receiver]
+  stage.cri {}
+  stage.match {
+    selector = "{app=~\"fm-.*\"}"
+    stage.regex {
+      expression = "(?P<level>(DEBUG|INFO|WARNING|ERROR|CRITICAL))"
+    }
+    stage.labels {
+      values = { level = "level" }
+    }
+  }
+}
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
