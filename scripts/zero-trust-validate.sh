@@ -182,6 +182,32 @@ test_termix_lan() {
   test_conn termix "$desc" allow nc -z -w "$TIMEOUT_ALLOW" "$target" "$port"
 }
 
+# Check both frontends of the Debian VM SSH Service. The addresses are
+# discovered on each run; never assume a fixed MetalLB VIP.
+test_termix_vm_ssh() {
+  if $QUICK; then
+    SKIP=$((SKIP + 2))
+    RESULTS+=("$(printf " ${YELLOW}⊘${NC}  %-25s  %-6s  %-45s" "termix" "skip" "VM SSH Service (--quick)")")
+    RESULTS+=("$(printf " ${YELLOW}⊘${NC}  %-25s  %-6s  %-45s" "termix" "skip" "VM SSH MetalLB (--quick)")")
+    return
+  fi
+  test_conn termix "VM SSH Service TCP/22" allow \
+    nc -z -w "$TIMEOUT_ALLOW" debian-bookworm-ssh.vms.svc.cluster.local 22
+
+  local vips vip
+  if ! vips=$(kubectl -n vms get service debian-bookworm-ssh \
+    -o jsonpath='{range .status.loadBalancer.ingress[*]}{.ip}{"\n"}{end}') || [[ -z "$vips" ]]; then
+    FAIL=$((FAIL + 1))
+    RESULTS+=("$(printf " ${RED}✗${NC}  %-25s  %-6s  %-45s" "termix" "allow" "VM SSH MetalLB (no VIP available)")")
+    return
+  fi
+  while IFS= read -r vip; do
+    [[ -n "$vip" ]] || continue
+    test_conn termix "VM SSH MetalLB TCP/22" allow \
+      nc -z -w "$TIMEOUT_ALLOW" "$vip" 22
+  done <<< "$vips"
+}
+
 # test_apiserver <namespace> <expect>
 test_apiserver() {
   local ns="$1" expect="$2"
@@ -284,13 +310,14 @@ test_ns() {
       ;;
 
     termix)
-      print_section "termix — private LAN SSH and VNC, no direct internet"
+      print_section "termix — private LAN and VM SSH, VNC, no direct internet"
       test_dns "$ns"
       test_cross_ns_deny "$ns"
       test_internet "$ns" 22 tcp deny
       test_internet "$ns" 80 tcp deny
       test_internet "$ns" 443 tcp deny
       test_internet "$ns" 53 tcp deny
+      test_termix_vm_ssh
       test_termix_lan "${TERMIX_SSH_TARGET:-}" 22 "Private LAN SSH TCP/22"
       test_termix_lan "${TERMIX_SSH_8022_TARGET:-}" 8022 "Private LAN SSH TCP/8022"
       test_termix_lan "${TERMIX_VNC_TARGET:-}" 5900 "Private LAN VNC TCP/5900"
