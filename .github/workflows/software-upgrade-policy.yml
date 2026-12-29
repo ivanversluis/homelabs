@@ -1,0 +1,23 @@
+name: Software upgrade policy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Validate PostgreSQL major policy
+        run: |
+          python3 scripts/lifecycle/tests/test_postgres_major.py
+          python3 scripts/lifecycle/validate-postgres-major.py
+      - name: Validate Renovate configuration
+        run: |
+          docker run --rm -v "$PWD/renovate.json:/renovate.json:ro" --entrypoint renovate-config-validator renovate/renovate:44.264.1 /renovate.json
