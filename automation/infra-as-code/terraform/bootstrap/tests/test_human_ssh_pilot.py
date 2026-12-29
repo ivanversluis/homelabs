@@ -36,6 +36,8 @@ class HumanSSHPilot(unittest.TestCase):
         root = (TF / "privileged/vault-ssh/main.tf").read_text()
         self.assertIn('source         = "../../compositions/human-ssh"', root)
         self.assertIn("skip_child_token = true", root)
+        self.assertIn("token = var.authentik_token", root)
+        self.assertIn("ephemeral   = true", (TF / "privileged/vault-ssh/variables.tf").read_text())
         self.assertNotIn("cloudflare", root)
         self.assertNotIn("vault-ssh", (TF / "deployments/main.tf").read_text())
         self.assertNotIn("ssh-human-signer", (TF / "bootstrap/terraform-semaphore.hcl").read_text())

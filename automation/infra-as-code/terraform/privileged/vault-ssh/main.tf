@@ -1,8 +1,10 @@
 # Only invoke this root from an explicitly approved administrator session.
-# Read only the tokens from the provider environment. Pin the TLS endpoints
-# to the private domain; never persist an operator token in Terraform inputs.
+# Pin TLS endpoints to the private domain. Authentik requires an explicit
+# token argument; the ephemeral input is not persisted in plan/state.
+# Vault consumes the short-lived VAULT_TOKEN directly.
 provider "authentik" {
-  url = "https://auth.${var.domain}"
+  url   = "https://auth.${var.domain}"
+  token = var.authentik_token
 }
 
 provider "vault" {

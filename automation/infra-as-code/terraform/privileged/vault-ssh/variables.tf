@@ -14,3 +14,10 @@ variable "pilot_subject" {
   type        = string
   sensitive   = true
 }
+
+variable "authentik_token" {
+  description = "One-time Authentik administrator API token (TF_VAR_authentik_token)."
+  type        = string
+  sensitive   = true
+  ephemeral   = true
+}

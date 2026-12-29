@@ -93,7 +93,10 @@ version and ensuring no foreign edits are lost):
 vault policy write homelab-oidc-platform-admin infra/vault/oidc/platform-admin.hcl
 ```
 
-Do not overwrite a different live policy; stop and reconcile first. Obtain
+The existing platform-admin policy protects the homelab-oidc-* policies from
+self-modification, so use a separately authorized policy administrator for
+this one-time reviewed bootstrap. Do not overwrite a different live policy;
+stop and reconcile first. Obtain
 a fresh, approved short-lived platform-admin OIDC session. Verify capability
 on `sys/auth/oidc-ssh`, `sys/mounts/ssh-human-signer`,
 `auth/oidc-ssh/config`, `auth/oidc-ssh/role/homelab-human`,
@@ -122,6 +125,9 @@ export VAULT_ADDR="https://vault.$TF_VAR_domain"
 read -r -s -p 'Approved Authentik administration API token: ' AUTHENTIK_TOKEN
 printf '\n'
 export AUTHENTIK_TOKEN
+# Terraform requires an explicit ephemeral token input; the API patch also
+# uses AUTHENTIK_TOKEN. Keep both in the protected shell, never in a tfvars file.
+export TF_VAR_authentik_token="$AUTHENTIK_TOKEN"
 # Do not use set -x; use a short-lived, separately approved OIDC session.
 VAULT_TOKEN="$(vault login -method=oidc -token-only role=platform-admin)" &&
   export VAULT_TOKEN
@@ -153,7 +159,7 @@ Review the plan locally. Only the new human SSH resources should be created:
 no replacements, removals, existing providers, Cloudflare or other Vault
 paths. Plan files (even redacted CLI output) are private. If the time-limited
 operator token expires, obtain a fresh one before applying the same reviewed
-plan.
+plan; supply the ephemeral Authentik token again in the protected shell.
 
 ```bash
 terraform apply -input=false "$STATE_DIR/pilot.plan"
