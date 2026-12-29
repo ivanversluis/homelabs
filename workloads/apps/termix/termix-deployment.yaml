@@ -7,6 +7,7 @@ metadata:
     app: termix
 spec:
   replicas: 1
+  progressDeadlineSeconds: 900
   strategy:
     type: Recreate
   selector:
@@ -19,7 +20,7 @@ spec:
     spec:
       containers:
         - name: termix
-          image: ghcr.io/lukegus/termix:release-2.0.0
+          image: ghcr.io/lukegus/termix:2.9.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -55,25 +56,33 @@ spec:
               value: "openid email profile offline_access"
             - name: OIDC_CALLBACK_URL
               value: "https://termix.${DOMAIN}/users/oidc/callback"
+          # Allow the one-time database/plugin migration to finish before liveness checks.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 60
           readinessProbe:
             httpGet:
-              path: /
-              port: 3000
-            initialDelaySeconds: 5
+              path: /health
+              port: http
             periodSeconds: 10
+            timeoutSeconds: 5
           livenessProbe:
             httpGet:
-              path: /
-              port: 3000
-            initialDelaySeconds: 15
+              path: /health
+              port: http
             periodSeconds: 20
+            timeoutSeconds: 5
           resources:
             requests:
-              cpu: 50m
-              memory: 64Mi
+              cpu: 100m
+              memory: 512Mi
             limits:
-              cpu: 250m
-              memory: 256Mi
+              cpu: "1"
+              memory: 2Gi
           volumeMounts:
             - name: termix-data
               mountPath: /app/data
