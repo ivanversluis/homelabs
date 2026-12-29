@@ -38,11 +38,12 @@ single-replica Recreate deployment will be unavailable during migration.
 Check worker disk capacity in Longhorn before reserving extra space, and
 ensure the current PVC is healthy and can be expanded. The
 `longhorn-worker` StorageClass supports expansion and uses two replicas.
-This change targets 2 GiB (from 100 MiB) as a starting allocation for a small
-installation; upstream recommends 5 GB for a general server. Check free disk
-space before migrating and monitor actual usage. Never shrink or recreate
-the PVC. If its live request is already larger than 2 GiB, update this change
-to match or exceed that size before proceeding.
+The PVC starts at 500 MiB (`500Mi` in Kubernetes quantities), rather than
+expanding to 2 GiB. This is a compact allocation; upstream recommends 5 GB for
+a general server. Verify sufficient room for data, backup copies and plugins,
+and monitor usage. Never shrink or recreate the PVC. If its live request is
+already larger than 500 MiB, update the desired size to match or exceed it
+before proceeding.
 
 ```bash
 kubectl -n termix get deployment termix -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
@@ -67,11 +68,11 @@ kubectl -n termix get pods -l app=termix
 
 Wait until no Termix pods remain; perform and verify the backup before
 continuing. If needed, expand the existing PVC in place to the exact size
-in this change. Do not patch if the live request is already 2 GiB.
+in this change. Do not patch if the live request is already 500 MiB.
 
 ```bash
 kubectl -n termix patch pvc termix-pvc --type=merge \
-  -p '{"spec":{"resources":{"requests":{"storage":"2Gi"}}}}'
+  -p '{"spec":{"resources":{"requests":{"storage":"500Mi"}}}}'
 kubectl -n termix scale deployment termix --replicas=1
 kubectl -n termix rollout status deployment/termix --timeout=5m
 kubectl -n termix get pvc termix-pvc
