@@ -1,0 +1,187 @@
+---
+# Deliberately limited to one existing Debian pilot and one non-automation user.
+# Keep an independent working SSH/console session open throughout.
+- name: Add isolated Vault human SSH CA trust to the Debian pilot only
+  hosts: all
+  become: true
+  gather_facts: true
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    pilot_ca_path: /etc/ssh/termix-human-pilot-ca.pub
+    pilot_principals_path: /etc/ssh/termix-human-pilot-principals
+    pilot_dropin_path: /etc/ssh/sshd_config.d/60-termix-human-pilot.conf
+    pilot_principal: termix-human-pilot
+    pilot_managed_files:
+      - path: "{{ pilot_ca_path }}"
+        mode: "0644"
+        content: "{{ termix_human_ssh_ca_public_key | trim }}\n"
+      - path: "{{ pilot_principals_path }}"
+        mode: "0644"
+        content: "{{ pilot_principal }}\n"
+      - path: "{{ pilot_dropin_path }}"
+        mode: "0600"
+        content: |
+          # Managed by 103-termix-human-ssh-pilot.yml
+          Match User {{ termix_human_ssh_pilot_user }}
+              TrustedUserCAKeys {{ pilot_ca_path }}
+              AuthorizedPrincipalsFile {{ pilot_principals_path }}
+          Match all
+  pre_tasks:
+    - name: Require explicit one-host pilot approval and an existing non-automation account
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - ansible_os_family == 'Debian'
+          - not ansible_check_mode
+          - termix_human_ssh_pilot_confirm | default(false) | bool
+          - termix_human_ssh_pilot_user | default('') is match('^[a-z_][a-z0-9_-]*$')
+          - termix_human_ssh_pilot_user not in ['root', 'ansible']
+          - termix_human_ssh_ca_public_key | default('') | trim is match('^ssh-rsa [A-Za-z0-9+/=]+( [^\r\n]+)?$')
+        fail_msg: >-
+          Explicitly limit to one Debian host with a verified CA public key and
+          existing non-root, non-ansible pilot user. No changes were made.
+
+    - name: Verify the pilot account exists and is not UID 0
+      ansible.builtin.command:
+        argv: [id, -u, "{{ termix_human_ssh_pilot_user }}"]
+      register: pilot_user_id
+      changed_when: false
+      failed_when: pilot_user_id.rc != 0 or pilot_user_id.stdout | trim == '0'
+
+    - name: Verify current sshd configuration before taking any action
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
+
+    - name: Record effective sshd settings for the pilot, root and automation users
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/sshd
+          - -T
+          - -C
+          - "user={{ item }},host=localhost,addr=127.0.0.1"
+      loop: ["{{ termix_human_ssh_pilot_user }}", root, ansible]
+      changed_when: false
+      register: pilot_before
+
+    - name: Refuse to replace another CA or principals file for the pilot
+      ansible.builtin.assert:
+        that:
+          - "'pubkeyauthentication yes' in pilot_before.results[0].stdout_lines"
+          - >-
+            'trustedusercakeys none' in pilot_before.results[0].stdout_lines or
+            ('trustedusercakeys ' ~ pilot_ca_path) in pilot_before.results[0].stdout_lines
+          - >-
+            'authorizedprincipalsfile none' in pilot_before.results[0].stdout_lines or
+            ('authorizedprincipalsfile ' ~ pilot_principals_path) in pilot_before.results[0].stdout_lines
+        fail_msg: Existing SSH CA trust or public-key configuration requires manual review.
+
+    - name: Check whether any dedicated pilot files already exist
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+        follow: false
+      loop: "{{ pilot_managed_files }}"
+      register: pilot_files
+
+    - name: Refuse to overwrite nonregular or differently owned pre-existing files
+      ansible.builtin.assert:
+        that:
+          - item.stat.isreg
+          - not item.stat.islnk
+          - item.stat.uid == 0
+          - item.stat.gid == 0
+          - item.stat.mode == item.item.mode
+        fail_msg: A pre-existing pilot path is not a managed root-owned regular file.
+      loop: "{{ pilot_files.results }}"
+      when: item.stat.exists
+
+    - name: Read existing dedicated files (only identical content may be reused)
+      ansible.builtin.slurp:
+        src: "{{ item.item.path }}"
+      loop: "{{ pilot_files.results }}"
+      when: item.stat.exists
+      register: pilot_existing
+      no_log: true
+
+    - name: Refuse to overwrite a different CA, principal or pilot configuration
+      ansible.builtin.assert:
+        that:
+          - item.content | b64decode == item.item.item.content
+        fail_msg: Existing pilot file differs. Review/rotate explicitly rather than overwriting.
+      loop: "{{ pilot_existing.results }}"
+      when: not item.skipped | default(false)
+      no_log: true
+
+  tasks:
+    - name: Add the isolated trust and prove no other effective settings changed
+      block:
+        - name: Install only missing pilot-owned files
+          ansible.builtin.copy:
+            dest: "{{ item.item.path }}"
+            content: "{{ item.item.content }}"
+            owner: root
+            group: root
+            mode: "{{ item.item.mode }}"
+            force: false
+          loop: "{{ pilot_files.results }}"
+          when: not item.stat.exists
+          register: pilot_installed
+
+        - name: Validate the CA public key format
+          ansible.builtin.command:
+            argv: [ssh-keygen, -lf, "{{ pilot_ca_path }}"]
+          changed_when: false
+
+        - name: Validate complete sshd configuration
+          ansible.builtin.command: /usr/sbin/sshd -t
+          changed_when: false
+
+        - name: Read effective SSH settings after the change
+          ansible.builtin.command:
+            argv:
+              - /usr/sbin/sshd
+              - -T
+              - -C
+              - "user={{ item }},host=localhost,addr=127.0.0.1"
+          loop: ["{{ termix_human_ssh_pilot_user }}", root, ansible]
+          register: pilot_after
+          changed_when: false
+
+        - name: Verify the two expected settings and no other effective changes
+          ansible.builtin.assert:
+            that:
+              - "('trustedusercakeys ' ~ pilot_ca_path) in pilot_after.results[0].stdout_lines"
+              - "('authorizedprincipalsfile ' ~ pilot_principals_path) in pilot_after.results[0].stdout_lines"
+              - >-
+                (pilot_before.results[0].stdout_lines | reject('match', '^(trustedusercakeys|authorizedprincipalsfile) ') | list)
+                == (pilot_after.results[0].stdout_lines | reject('match', '^(trustedusercakeys|authorizedprincipalsfile) ') | list)
+              - pilot_before.results[1].stdout == pilot_after.results[1].stdout
+              - pilot_before.results[2].stdout == pilot_after.results[2].stdout
+            fail_msg: Unexpected sshd changes or Include/Match ordering prevents isolated trust.
+
+        - name: Reload Debian SSH service (never restart)
+          ansible.builtin.service:
+            name: ssh
+            state: reloaded
+          when: pilot_installed is changed
+
+      rescue:
+        - name: Remove only paths absent before this run
+          ansible.builtin.file:
+            path: "{{ item.item.path }}"
+            state: absent
+          loop: "{{ pilot_files.results }}"
+          when: not item.stat.exists
+
+        - name: Validate restored configuration
+          ansible.builtin.command: /usr/sbin/sshd -t
+          changed_when: false
+
+        - name: Reload original configuration
+          ansible.builtin.service:
+            name: ssh
+            state: reloaded
+
+        - name: Stop the pilot after restoring the prior configuration
+          ansible.builtin.fail:
+            msg: Pilot SSH trust validation failed. Prior files restored; inspect before retrying.

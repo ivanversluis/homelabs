@@ -41,6 +41,11 @@ jobs:
         run: |
           terraform init -backend=false -input=false -lockfile=readonly
           terraform validate -no-color
+      - name: Validate isolated human SSH privileged root (no live credentials)
+        working-directory: automation/infra-as-code/terraform/privileged/vault-ssh
+        run: |
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform validate -no-color
       - name: Guard Terraform-managed Vault secret ownership
         run: |
           python3 scripts/test-validate-vault-terraform-ownership.py

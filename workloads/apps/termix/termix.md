@@ -304,6 +304,15 @@ supported endpoint is listening, and check that OIDC remains functional.
 Never treat a negative TCP test alone as proof of policy enforcement if
 the target is not known to be listening or the test pod did not start.
 
+## Human SSH certificate signing
+
+The optional [human SSH pilot runbook](../../../docs/lifecycle/termix-human-ssh.md)
+defines a separate Vault CA, short-lived certificates and a dedicated
+Authentik authorization flow requiring TOTP **and** an approved YubiKey
+WebAuthn credential. It uses a manually approved privileged Terraform root
+and a one-host Debian Ansible rollout. Existing Termix OIDC, the automation
+CA and direct internet-denial policies remain unchanged.
+
 ## Rollback
 
 A Git revert or changing the image tag alone is **not** a data rollback after
