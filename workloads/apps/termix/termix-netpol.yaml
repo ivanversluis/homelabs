@@ -51,8 +51,9 @@ spec:
         - protocol: TCP
           port: 3000
 ---
-# Termix is an SSH/web-terminal app -> needs egress to internal nodes (SSH)
-# and to the internet (for jump-host targets if any).
+# Direct SSH egress to private IPv4 LANs only; exclude the cluster's
+# pod and service networks. Keep the existing policy name so Flux replaces
+# the former unrestricted TCP/22 rule in place.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -64,10 +65,44 @@ spec:
   egress:
     - to:
         - ipBlock:
-            cidr: 0.0.0.0/0
+            cidr: 10.0.0.0/8
+            except:
+              - 10.244.0.0/16
+              - 10.96.0.0/12
+        - ipBlock:
+            cidr: 172.16.0.0/12
+        - ipBlock:
+            cidr: 192.168.0.0/16
       ports:
         - protocol: TCP
           port: 22
+        - protocol: TCP
+          port: 8022
+---
+# Native standard VNC to private LAN endpoints only. Do not open Intel AMT's
+# authenticated redirection ports: the Termix VNC engine is not an AMT proxy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-vnc
+  namespace: termix
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 10.0.0.0/8
+            except:
+              - 10.244.0.0/16
+              - 10.96.0.0/12
+        - ipBlock:
+            cidr: 172.16.0.0/12
+        - ipBlock:
+            cidr: 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 5900
 ---
 # Termix -> Kong proxy (OIDC via auth.${DOMAIN} routes through Kong)
 # Calico evaluates egress after kube-proxy DNAT, so we need targetPorts 8000/8443
