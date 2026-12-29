@@ -41,15 +41,39 @@ jobs:
         with:
           python-version: "3.14"
 
-      - name: Install Ansible
+      - name: Install pinned Ansible distribution with bundled collections
         run: |
-          python -m pip install --disable-pip-version-check "ansible-core>=2.18,<2.21"
+          # The community distribution ships the required collections via PyPI.
+          # Avoid Galaxy API availability as a dependency for offline syntax checks.
+          # ansible-build-data/13/ansible-13.8.0.deps records core 2.20.7,
+          # ansible.posix 2.2.0, community.general 12.6.2, community.hashi_vault 7.1.0.
+          python -m pip install --disable-pip-version-check "ansible==13.8.0" "ansible-core==2.20.7"
+
+      - name: Verify installed collection requirements
+        run: |
+          set -euo pipefail
+          ansible-galaxy collection list --format json > "$RUNNER_TEMP/ansible-collections.json"
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import yaml
+          from packaging.specifiers import SpecifierSet
+          from packaging.version import Version
+
+          requirements = yaml.safe_load(Path("automation/ansible/requirements.yml").read_text())
+          collections = json.loads((Path(os.environ["RUNNER_TEMP"]) / "ansible-collections.json").read_text())
+          for requirement in requirements["collections"]:
+              name = requirement["name"]
+              expected = SpecifierSet(str(requirement["version"]))
+              installed = [Version(entries[name]["version"]) for entries in collections.values() if name in entries]
+              if not installed or any(version not in expected for version in installed):
+                  raise SystemExit(f"Missing or incompatible collection: {name} ({expected})")
+              print(f"Verified {name}: {', '.join(map(str, installed))}")
+          PY
 
       - name: Syntax-check isolated human SSH pilot (builtins only)
         run: ansible-playbook -i localhost, --syntax-check automation/ansible/playbooks/103-termix-human-ssh-pilot.yml
-
-      - name: Install Ansible collections
-        run: ansible-galaxy collection install -r automation/ansible/requirements.yml
 
       - name: Syntax-check all Ansible playbooks
         working-directory: automation/ansible
