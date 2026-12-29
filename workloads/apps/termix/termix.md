@@ -28,8 +28,8 @@ user signs in. This requires two separately reconciled GitOps revisions.
 
 | Stage | Image | Gate |
 | --- | --- | --- |
-| 1 (this change) | `ghcr.io/lukegus/termix:2.9.1` | Back up the data, verify volume capacity, then deploy and sign in as every existing user |
-| 2 (separate change) | `ghcr.io/termix-ssh/termix:26.12.2` | Only after stage 1 acceptance and another verified backup |
+| 1 ([PR #527](https://github.com/ivanversluis/homelabs/pull/527)) | `ghcr.io/lukegus/termix:2.9.1` | Back up the data, verify volume capacity, then deploy and sign in as every existing user |
+| 2 (final-version change) | `ghcr.io/termix-ssh/termix:26.12.2` | Only after stage 1 acceptance and another verified backup |
 
 ### Before merging stage 1
 
@@ -38,10 +38,10 @@ single-replica Recreate deployment will be unavailable during migration.
 Check worker disk capacity in Longhorn before reserving extra space, and
 ensure the current PVC is healthy and can be expanded. The
 `longhorn-worker` StorageClass supports expansion and uses two replicas.
-This change targets 2 GiB (from 100 MiB) as a starting allocation for a small
+Stage 1 targets 2 GiB (from 100 MiB) as a starting allocation for a small
 installation; upstream recommends 5 GB for a general server. Check free disk
 space before migrating and monitor actual usage. Never shrink or recreate
-the PVC. If its live request is already larger than 2 GiB, update this change
+the PVC. If its live request is already larger than 2 GiB, update the stage 1 change
 to match or exceed that size before proceeding.
 
 ```bash
@@ -67,7 +67,7 @@ kubectl -n termix get pods -l app=termix
 
 Wait until no Termix pods remain; perform and verify the backup before
 continuing. If needed, expand the existing PVC in place to the exact size
-in this change. Do not patch if the live request is already 2 GiB.
+in stage 1. Do not patch if the live request is already 2 GiB.
 
 ```bash
 kubectl -n termix patch pvc termix-pvc --type=merge \
@@ -122,13 +122,49 @@ Acceptance gates:
 
 ### Stage 2
 
-Use the separately reviewed, explicitly pinned upstream 26.12.2 standard
-image (includes SSH and SSO plugins). Preserve `PORT=3000`, service, PVC,
-existing Authentik callback and ExternalSecret settings. Review the
-new startup and plugin sandbox permissions, use the new `/health/live` and
-`/health/ready` endpoints, then validate Authentik, saved hosts and SSH again.
-Upgrade any separately installed plugins after upgrading core; do not open
-new network-policy egress without reviewing the requirement.
+Only make the final-version PR ready after confirming all stage 1 gates,
+including every user's sign-in and the second quiesced backup. If the bridge
+has not been deployed and accepted, stop. A backup from before stage 1 is
+not a substitute for the post-migration backup.
+
+The version-pinned standard image includes SSH and SSO plugins. It keeps
+`PORT=3000`, the existing Service, PVC, legacy Authentik callback and
+ExternalSecret settings. The upstream image launches as root to prepare
+`/app/data` and then isolates plugin users; the container drops the default
+capabilities and adds only the six documented by upstream
+([Docker setup](https://docs.termix.site/install/server/docker/)).
+The root filesystem remains writable for the vendor entrypoint; this is
+an intentional compatibility exception, not privileged execution.
+No NET_ADMIN or additional network-policy egress is granted.
+
+After merging the final-version PR and verifying that Flux has fetched
+the merged revision:
+
+```bash
+flux reconcile kustomization termix -n flux-system --with-source
+kubectl -n termix rollout status deployment/termix --timeout=16m
+kubectl -n termix get deployment termix -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+kubectl -n termix get pods -l app=termix
+kubectl -n termix top pods
+kubectl -n termix exec deploy/termix -- df -h /app/data
+kubectl -n termix port-forward svc/termix 13000:3000
+```
+
+With the port-forward running, check both upstream backend health endpoints
+in another management shell:
+
+```bash
+curl -fsS http://127.0.0.1:13000/health/live
+curl -fsS http://127.0.0.1:13000/health/ready
+```
+
+Confirm OIDC returns to the same existing accounts and verify saved hosts,
+credentials and SSH connections. The health checks are not a substitute
+for these functional checks. Check the Plugins page for incompatible
+plugins, upgrade separately installed plugins only after core is upgraded,
+and review any new capabilities. The standard image works offline;
+downloading additional plugins may require a separate reviewed egress policy.
+Monitor plugin memory and storage consumption.
 
 ### Rollback
 
