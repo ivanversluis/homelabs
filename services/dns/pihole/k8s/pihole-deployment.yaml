@@ -80,40 +80,48 @@ spec:
             limits:
               cpu: 1000m
               memory: 768Mi
-          # FTL may spend minutes restoring and indexing a large query DB.
-          # Gate liveness/readiness until the web server can answer reliably.
+          # A local DNS canary checks the protocol and answer without depending
+          # on the management UI, upstream DNS, TLS, or telemetry polling.
           startupProbe:
-            httpGet:
-              path: /admin/login
-              port: http
+            exec:
+              command: ["/bin/sh", "/opt/pihole-healthcheck/pihole-dns-healthcheck.sh"]
             initialDelaySeconds: 30
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 30
-          # Brief web/API latency must not restart the cluster DNS resolver.
           livenessProbe:
-            httpGet:
-              path: /admin/login
-              port: http
+            exec:
+              command: ["/bin/sh", "/opt/pihole-healthcheck/pihole-dns-healthcheck.sh"]
             periodSeconds: 30
-            timeoutSeconds: 10
+            timeoutSeconds: 5
             failureThreshold: 5
           readinessProbe:
-            tcpSocket:
-              port: 53
-            initialDelaySeconds: 10
+            exec:
+              command: ["/bin/sh", "/opt/pihole-healthcheck/pihole-dns-healthcheck.sh"]
             periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
           volumeMounts:
             - name: pihole-data
               mountPath: /etc/pihole
             - name: pihole-dnsmasq
               mountPath: /etc/dnsmasq.d
+            - name: pihole-dns-healthcheck
+              mountPath: /etc/dnsmasq.d/99-pihole-dns-healthcheck.conf
+              subPath: pihole-dns-healthcheck.conf
+              readOnly: true
+            - name: pihole-dns-healthcheck
+              mountPath: /opt/pihole-healthcheck
+              readOnly: true
             - name: pihole-ntc-tls
               mountPath: /etc/pihole-tls
               readOnly: true
             - name: dshm
               mountPath: /dev/shm
       volumes:
+        - name: pihole-dns-healthcheck
+          configMap:
+            name: pihole-dns-healthcheck
         - name: pihole-ntc-tls
           secret:
             secretName: pihole-ntc-server-tls
