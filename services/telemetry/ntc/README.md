@@ -99,7 +99,10 @@ Three Flux reconcilers gate ingestion:
   migrator identity; never copies SQL into the homelab repository. The
   versioned Job remains so Flux can track completion. On failure diagnose
   first, then delete only the failed Job and reconcile to retry the same
-  idempotent migrations. For a future release use a reviewed new Job name.
+  idempotent migrations. For a future release or changed immutable Pod template
+  use a reviewed new Job name. The v0.1.0 CLI parses the full config even for
+  migrations, so its migration-only config declares a source without source
+  credentials. The migration command uses only the ClickHouse destination.
 - `ntc-worker`: waits for successful migration, Pi-hole and Longhorn. Preflight
   validates the configuration, verifies destination TLS/auth, tests writer
   INSERT grants and probes source TLS/auth without printing probe results.
@@ -117,7 +120,7 @@ flux reconcile kustomization ntc-bootstrap -n flux-system --timeout=5m
 flux reconcile kustomization ntc-migration -n flux-system --timeout=10m
 flux reconcile kustomization ntc-worker -n flux-system --timeout=10m
 kubectl -n network-telemetry get externalsecrets,job,pvc,pods
-kubectl -n network-telemetry wait --for=condition=Complete job/ntc-migrate-v010 --timeout=5m
+kubectl -n network-telemetry wait --for=condition=Complete job/ntc-migrate-v010-r1 --timeout=5m
 kubectl -n network-telemetry rollout status deployment/ntc-worker --timeout=5m
 kubectl -n network-telemetry exec deployment/ntc-worker -- ntc --config /config/pihole/collector.yaml status
 ```

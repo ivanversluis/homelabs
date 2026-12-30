@@ -14,4 +14,19 @@ destinations:
     options:
       database: network_telemetry
       user: ntc_writer
-upstreams: []
+# v0.1.0 validates the entire config before dispatching the migration command.
+# Include a valid source declaration, but do not mount or resolve any Pi-hole
+# credentials: clickhouse migrate only uses the destination/migrator password.
+upstreams:
+  - id: dns-01
+    blueprint: pihole/v1
+    site: lab
+    generation: v1
+    endpoint: https://pihole.pihole.svc.cluster.local:443
+    datasets:
+      queries:
+        interval: 60s
+        mode: incremental
+        options:
+          page_size: 500
+          backfill: 1h
