@@ -12,6 +12,8 @@ spec:
   interval: 10m
   path: ./services/dns/pihole/k8s
   prune: true
+  dependsOn:
+    - name: cert-manager
   sourceRef:
     kind: GitRepository
     name: flux-system

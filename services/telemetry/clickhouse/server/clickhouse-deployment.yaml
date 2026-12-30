@@ -91,7 +91,7 @@ spec:
             name: clickhouse-config
         - name: users
           secret:
-            secretName: clickhouse-users
+            secretName: clickhouse-users-v2
             defaultMode: 0440
         - name: tls
           secret:

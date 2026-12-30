@@ -17,8 +17,8 @@ permissions:
   contents: read
 
 jobs:
-  dormant-writer:
-    name: Dormant writer authorization
+  writer:
+    name: Writer authorization
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

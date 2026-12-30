@@ -47,14 +47,17 @@ writer = root.find("./users/ntc_writer")
 if writer is None:
     raise SystemExit("Missing ntc_writer")
 grants = writer.find("grants")
+tables = ("dns_queries", "source_health", "address_bindings", "interface_observations",
+          "link_observations", "network_flows")
+expected = ["GRANT INSERT ON network_telemetry." + table for table in tables]
 # No extra queries or roles that could grant access indirectly.
-if (grants is None or [q.tag for q in grants] != ["query"]
-        or [(q.text or "").strip() for q in grants] != ["GRANT USAGE ON *.*"]
+if (grants is None or [q.tag for q in grants] != ["query"] * len(expected)
+        or [(q.text or "").strip() for q in grants] != expected
         or writer.find("roles") is not None
         or writer.find("access_management") is not None):
-    raise SystemExit("Dormant writer must have explicit USAGE-only grants")
+    raise SystemExit("Writer must have exactly the six explicit table INSERT grants")
 pathlib.Path(sys.argv[2]).write_text(xml)
-print("PASS: actual ESO template declares explicit USAGE-only writer")
+print("PASS: actual ESO template declares explicit table-scoped INSERT-only writer")
 PY
 if [[ "${1:-}" == --static-only ]]; then exit 0; fi
 
@@ -111,21 +114,19 @@ if [[ "$ready" != 1 ]]; then
 fi
 
 echo "PASS: writer authenticated as ntc_writer over verified TLS"
-# USAGE is an empty access-rights set; depending on the server formatter it
-# may be represented by no grant rows or the explicit USAGE statement.
-grants="$(query ntc_writer "$TEST_WRITER" 'SHOW GRANTS')"
-case "$grants" in
-  ""|"GRANT USAGE ON *.* TO ntc_writer"|'GRANT USAGE ON *.* TO `ntc_writer`')
-    echo "PASS: SHOW GRANTS returned no effective table or administrative grants";;
-  *)
-    printf 'Unexpected grants for synthetic writer: %s\n' "$grants" >&2
-    exit 1;;
-esac
 query ntc_migrator "$TEST_MIGRATOR" 'CREATE DATABASE network_telemetry'
 query ntc_migrator "$TEST_MIGRATOR" 'CREATE TABLE network_telemetry.schema_migrations (version UInt16) ENGINE=MergeTree ORDER BY version'
 query ntc_migrator "$TEST_MIGRATOR" 'INSERT INTO network_telemetry.schema_migrations VALUES (1)'
 [[ "$(query ntc_migrator "$TEST_MIGRATOR" 'SELECT count() FROM network_telemetry.schema_migrations')" == 1 ]]
 echo "PASS: migrator created and verified the synthetic ledger row"
+for table in dns_queries source_health address_bindings interface_observations link_observations network_flows; do
+  query ntc_migrator "$TEST_MIGRATOR" "CREATE TABLE network_telemetry.$table (version UInt16) ENGINE=MergeTree ORDER BY version"
+  [[ "$(query ntc_writer "$TEST_WRITER" "CHECK GRANT INSERT ON network_telemetry.$table")" == 1 ]]
+  query ntc_writer "$TEST_WRITER" "INSERT INTO network_telemetry.$table VALUES (1)"
+  [[ "$(query ntc_migrator "$TEST_MIGRATOR" "SELECT count() FROM network_telemetry.$table")" == 1 ]]
+done
+echo "PASS: writer can INSERT into exactly the six intended fixture tables"
+
 
 # Require an authorization error, not merely an HTTP/authentication/table error.
 deny() {
@@ -141,10 +142,14 @@ deny() {
   echo "PASS: writer $label denied"
 }
 deny SELECT 'SELECT version FROM network_telemetry.schema_migrations'
+deny BASE_SELECT 'SELECT version FROM network_telemetry.dns_queries'
+deny BASE_DROP 'DROP TABLE network_telemetry.dns_queries'
+deny BASE_TRUNCATE 'TRUNCATE TABLE network_telemetry.dns_queries'
+deny BASE_ALTER 'ALTER TABLE network_telemetry.dns_queries ADD COLUMN unauthorized UInt8'
 deny INSERT 'INSERT INTO network_telemetry.schema_migrations VALUES (2)'
 deny CREATE 'CREATE TABLE network_telemetry.unauthorized (x UInt8) ENGINE=Memory'
 deny ALTER 'ALTER TABLE network_telemetry.schema_migrations ADD COLUMN unauthorized UInt8'
 deny TRUNCATE 'TRUNCATE TABLE network_telemetry.schema_migrations'
 deny DROP 'DROP TABLE network_telemetry.schema_migrations'
 [[ "$(query ntc_migrator "$TEST_MIGRATOR" 'SELECT count() FROM network_telemetry.schema_migrations')" == 1 ]]
-echo "PASS: authenticated writer is usage-only; fixture remains unchanged"
+echo "PASS: writer is INSERT-only; migration ledger remains unchanged"

@@ -1,0 +1,64 @@
+# A dedicated internal CA; its private key remains in the Pi-hole namespace.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: pihole-ntc-selfsigned
+  namespace: pihole
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: pihole-ntc-ca
+  namespace: pihole
+spec:
+  secretName: pihole-ntc-ca
+  commonName: Pi-hole NTC internal CA
+  isCA: true
+  duration: 43800h
+  renewBefore: 720h
+  privateKey:
+    algorithm: RSA
+    size: 2048
+    rotationPolicy: Never
+  usages:
+    - cert sign
+    - crl sign
+  issuerRef:
+    name: pihole-ntc-selfsigned
+    kind: Issuer
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: pihole-ntc-ca
+  namespace: pihole
+spec:
+  ca:
+    secretName: pihole-ntc-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: pihole-ntc-server
+  namespace: pihole
+spec:
+  secretName: pihole-ntc-server-tls
+  dnsNames:
+    - pihole.pihole.svc.cluster.local
+  duration: 2160h
+  renewBefore: 360h
+  privateKey:
+    algorithm: RSA
+    size: 2048
+    rotationPolicy: Always
+  usages:
+    - server auth
+    - digital signature
+    - key encipherment
+  additionalOutputFormats:
+    - type: CombinedPEM
+  issuerRef:
+    name: pihole-ntc-ca
+    kind: Issuer

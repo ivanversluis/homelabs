@@ -48,6 +48,13 @@ spec:
               value: "30"
             - name: FTLCONF_misc_etc_dnsmasq_d
               value: "true"
+            # Keep the existing HTTP route/probes; enable verified internal TLS.
+            - name: FTLCONF_webserver_port
+              value: "80o,443os,[::]:80o,[::]:443os"
+            - name: FTLCONF_webserver_tls_cert
+              value: /etc/pihole-tls/tls-combined.pem
+            - name: FTLCONF_webserver_tls_validity
+              value: "0"
             - name: FTLCONF_webserver_api_password
               valueFrom:
                 secretKeyRef:
@@ -62,6 +69,9 @@ spec:
               protocol: TCP
             - name: http
               containerPort: 80
+              protocol: TCP
+            - name: https
+              containerPort: 443
               protocol: TCP
           resources:
             requests:
@@ -86,9 +96,21 @@ spec:
               mountPath: /etc/pihole
             - name: pihole-dnsmasq
               mountPath: /etc/dnsmasq.d
+            - name: pihole-ntc-tls
+              mountPath: /etc/pihole-tls
+              readOnly: true
             - name: dshm
               mountPath: /dev/shm
       volumes:
+        - name: pihole-ntc-tls
+          secret:
+            secretName: pihole-ntc-server-tls
+            # FTL drops to its unprivileged user; the only consumer is this
+            # container. Mount only the combined PEM, not the CA signing key.
+            defaultMode: 0444
+            items:
+              - key: tls-combined.pem
+                path: tls-combined.pem
         # FTL keeps its query history in shared memory; the 64Mi default overflows
         - name: dshm
           emptyDir:
