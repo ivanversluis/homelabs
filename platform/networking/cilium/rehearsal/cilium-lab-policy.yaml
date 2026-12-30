@@ -1,0 +1,73 @@
+# Apply before clients. No overlapping broad allow policies in the lab namespace.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cilium-lab-dns
+  namespace: cilium-rehearsal
+spec:
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchName: api.github.com
+              - matchName: github.com
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cilium-lab-github-reader
+  namespace: cilium-rehearsal
+spec:
+  endpointSelector:
+    matchLabels:
+      io.cilium.k8s.policy.serviceaccount: github-reader
+  egress:
+    - toFQDNs:
+        - matchName: api.github.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+          terminatingTLS:
+            secret:
+              namespace: kube-system
+              name: cilium-lab-api-tls
+          originatingTLS:
+            secret:
+              namespace: kube-system
+              name: cilium-lab-upstream-ca
+          rules:
+            http:
+              - host: '^api\.github\.com(:443)?$'
+                method: '^GET$'
+                path: '^/repos/octocat/Hello-World$'
+    - toFQDNs:
+        - matchName: github.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+          terminatingTLS:
+            secret:
+              namespace: kube-system
+              name: cilium-lab-git-tls
+          originatingTLS:
+            secret:
+              namespace: kube-system
+              name: cilium-lab-upstream-ca
+          rules:
+            http:
+              - host: '^github\.com(:443)?$'
+                method: '^GET$'
+                path: '^/octocat/Hello-World\.git/info/refs(\?service=git-upload-pack)?$'
+              - host: '^github\.com(:443)?$'
+                method: '^POST$'
+                path: '^/octocat/Hello-World\.git/git-upload-pack$'

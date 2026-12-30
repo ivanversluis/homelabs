@@ -1,0 +1,80 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: github-reader
+  namespace: cilium-rehearsal
+spec:
+  serviceAccountName: github-reader
+  automountServiceAccountToken: false
+  dnsConfig:
+    options:
+      - name: ndots
+        value: "1"
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: curl
+      image: curlimages/curl:8.19.0
+      command: ["/bin/sh", "-c", "sleep 86400"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      volumeMounts:
+        - name: lab-ca
+          mountPath: /etc/cilium-lab
+          readOnly: true
+    - name: git
+      image: alpine/git:v2.49.1@sha256:c0280cf9572316299b08544065d3bf35db65043d5e3963982ec50647d2746e26
+      command: ["/bin/sh", "-c", "sleep 86400"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      volumeMounts:
+        - name: lab-ca
+          mountPath: /etc/cilium-lab
+          readOnly: true
+  volumes:
+    - name: lab-ca
+      configMap:
+        name: cilium-lab-client-ca
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-github
+  namespace: cilium-rehearsal
+spec:
+  serviceAccountName: no-github
+  automountServiceAccountToken: false
+  dnsConfig:
+    options:
+      - name: ndots
+        value: "1"
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: curl
+      image: curlimages/curl:8.19.0
+      command: ["/bin/sh", "-c", "sleep 86400"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      volumeMounts:
+        - name: lab-ca
+          mountPath: /etc/cilium-lab
+          readOnly: true
+  volumes:
+    - name: lab-ca
+      configMap:
+        name: cilium-lab-client-ca
