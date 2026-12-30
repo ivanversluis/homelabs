@@ -1,0 +1,118 @@
+name: Lifecycle Helper Validation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/lifecycle-helper-validation.yml"
+      - "automation/ansible/**"
+      - "infra/semaphoreui/semaphoreui-helmrelease.yaml"
+      - "scripts/lifecycle/bootstrap-control-tower.sh"
+      - "scripts/lifecycle/check-vault-health.sh"
+      - "scripts/lifecycle/configure-semaphore-disk-investigation.sh"
+      - "scripts/lifecycle/configure-semaphore-image-prune.sh"
+      - "scripts/lifecycle/lib/**"
+      - "scripts/lifecycle/run-firmware-inventory-report.sh"
+      - "scripts/lifecycle/run-vpro-inventory-report.sh"
+      - "scripts/lifecycle/semaphore-control-tower-run.sh"
+      - "scripts/lifecycle/tests/check-vault-health.sh"
+      - "scripts/lifecycle/tests/configure-semaphore-disk-investigation.sh"
+      - "scripts/lifecycle/tests/configure-semaphore-image-prune.sh"
+      - "scripts/lifecycle/tests/containerd-prune-report.py"
+      - "scripts/lifecycle/tests/disk-path-investigation.py"
+      - "scripts/lifecycle/tests/firmware-transport.py"
+      - "scripts/lifecycle/tests/firmware.py"
+      - "scripts/lifecycle/tests/vpro-profiles.py"
+      - "scripts/lifecycle/tests/vpro-report-output.sh"
+      - "scripts/lifecycle/tests/vpro-transport.py"
+      - "scripts/lifecycle/tests/vpro.py"
+      - "scripts/lifecycle/validate-control-tower.sh"
+  pull_request:
+    paths:
+      - ".github/workflows/lifecycle-helper-validation.yml"
+      - "automation/ansible/**"
+      - "infra/semaphoreui/semaphoreui-helmrelease.yaml"
+      - "scripts/lifecycle/bootstrap-control-tower.sh"
+      - "scripts/lifecycle/check-vault-health.sh"
+      - "scripts/lifecycle/configure-semaphore-disk-investigation.sh"
+      - "scripts/lifecycle/configure-semaphore-image-prune.sh"
+      - "scripts/lifecycle/lib/**"
+      - "scripts/lifecycle/run-firmware-inventory-report.sh"
+      - "scripts/lifecycle/run-vpro-inventory-report.sh"
+      - "scripts/lifecycle/semaphore-control-tower-run.sh"
+      - "scripts/lifecycle/tests/check-vault-health.sh"
+      - "scripts/lifecycle/tests/configure-semaphore-disk-investigation.sh"
+      - "scripts/lifecycle/tests/configure-semaphore-image-prune.sh"
+      - "scripts/lifecycle/tests/containerd-prune-report.py"
+      - "scripts/lifecycle/tests/disk-path-investigation.py"
+      - "scripts/lifecycle/tests/firmware-transport.py"
+      - "scripts/lifecycle/tests/firmware.py"
+      - "scripts/lifecycle/tests/vpro-profiles.py"
+      - "scripts/lifecycle/tests/vpro-report-output.sh"
+      - "scripts/lifecycle/tests/vpro-transport.py"
+      - "scripts/lifecycle/tests/vpro.py"
+      - "scripts/lifecycle/validate-control-tower.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  helpers:
+    name: Validate lifecycle helpers
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14"
+
+      - name: Install test dependencies
+        run: |
+          # Local transport fixtures use only ansible-core built-in modules.
+          python -m pip install --disable-pip-version-check "ansible-core>=2.18,<2.21" PyYAML==6.0.3
+
+      - name: Validate lifecycle shell entrypoints
+        run: |
+          set -euo pipefail
+          bash -n scripts/lifecycle/bootstrap-control-tower.sh
+          bash -n scripts/lifecycle/check-vault-health.sh
+          bash -n scripts/lifecycle/configure-semaphore-image-prune.sh
+          bash -n automation/ansible/scripts/disk-path-investigation.sh
+          bash -n scripts/lifecycle/configure-semaphore-disk-investigation.sh
+          bash -n scripts/lifecycle/tests/configure-semaphore-disk-investigation.sh
+          bash -n scripts/lifecycle/semaphore-control-tower-run.sh
+          bash -n scripts/lifecycle/tests/configure-semaphore-image-prune.sh
+          bash -n scripts/lifecycle/tests/check-vault-health.sh
+          bash -n scripts/lifecycle/validate-control-tower.sh
+
+      - name: Test Vault health classification
+        run: bash scripts/lifecycle/tests/check-vault-health.sh
+
+      - name: Test Semaphore image-prune provisioning
+        run: bash scripts/lifecycle/tests/configure-semaphore-image-prune.sh
+
+      - name: Test containerd prune accounting and failure handling
+        run: python scripts/lifecycle/tests/containerd-prune-report.py
+
+      - name: Test read-only disk investigation and Semaphore template
+        run: |
+          python scripts/lifecycle/tests/disk-path-investigation.py
+          bash scripts/lifecycle/tests/configure-semaphore-disk-investigation.sh
+
+      - name: Test Intel vPro inventory and ACM safety gates
+        run: |
+          python scripts/lifecycle/tests/vpro.py
+          python scripts/lifecycle/tests/vpro-profiles.py
+          python scripts/lifecycle/tests/vpro-transport.py
+          bash scripts/lifecycle/tests/vpro-report-output.sh
+
+      - name: Test firmware inventory and upgrade safety gates
+        run: |
+          bash -n scripts/lifecycle/run-firmware-inventory-report.sh
+          python scripts/lifecycle/tests/firmware.py
+          python scripts/lifecycle/tests/firmware-transport.py
