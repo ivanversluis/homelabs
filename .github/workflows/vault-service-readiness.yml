@@ -1,0 +1,33 @@
+name: Vault Service Readiness Validation
+
+on:
+  pull_request:
+    paths:
+      - "infra/vault/helmrelease.yaml"
+      - "scripts/lifecycle/tests/test-vault-service-readiness.py"
+      - ".github/workflows/vault-service-readiness.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Prepare pinned YAML dependency
+        run: |
+          python3 -m venv "$RUNNER_TEMP/vault-service-venv"
+          "$RUNNER_TEMP/vault-service-venv/bin/python" -m pip install PyYAML==6.0.3
+          echo "$RUNNER_TEMP/vault-service-venv/bin" >> "$GITHUB_PATH"
+      - name: Render pinned production chart and verify readiness boundaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          version="$(python3 -c 'import yaml; print(yaml.safe_load(open("infra/vault/helmrelease.yaml"))["spec"]["chart"]["spec"]["version"])')"
+          helm pull vault --repo https://helm.releases.hashicorp.com --version "$version" --destination "$work"
+          python3 scripts/lifecycle/tests/test-vault-service-readiness.py --chart "$work/vault-$version.tgz"

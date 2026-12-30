@@ -68,6 +68,8 @@ spec:
         enabled: true
         type: ClusterIP
         port: 8200
+        # Client Services must honor readiness; vault-internal remains headless.
+        publishNotReadyAddresses: false
       dataStorage:
         enabled: true
         size: 10Gi
@@ -158,5 +160,6 @@ spec:
     ui:
       enabled: true
       serviceType: ClusterIP
+      publishNotReadyAddresses: false
     injector:
       enabled: false
