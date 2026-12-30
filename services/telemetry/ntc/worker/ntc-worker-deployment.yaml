@@ -50,7 +50,8 @@ spec:
               PYCODE
               # Explicit reviewed checkpoint-coverage transition. No upstream HTTP in init.
               ntc --config /config/pihole/collector.yaml state start-live dns-01 \
-                --legacy-backfill 1h --legacy-page-size 500 --confirm-generation v1 --acknowledge-gap
+                --legacy-options-json '{"backfill":"1h","page_size":500}' \
+                --confirm-generation v1 --acknowledge-gap
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
