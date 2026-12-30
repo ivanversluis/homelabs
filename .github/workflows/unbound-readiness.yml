@@ -1,0 +1,19 @@
+name: Unbound Readiness Validation
+on:
+  pull_request:
+    paths:
+      - "services/dns/unbound/k8s/**"
+      - "scripts/lifecycle/tests/test-unbound-readiness.py"
+      - ".github/workflows/unbound-readiness.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/unbound-test"
+          "$RUNNER_TEMP/unbound-test/bin/python" -m pip install PyYAML==6.0.3
+          "$RUNNER_TEMP/unbound-test/bin/python" scripts/lifecycle/tests/test-unbound-readiness.py

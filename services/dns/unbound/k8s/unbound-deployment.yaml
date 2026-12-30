@@ -9,6 +9,11 @@ metadata:
 spec:
   replicas: 2
   revisionHistoryLimit: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
   selector:
     matchLabels:
       app.kubernetes.io/name: unbound
@@ -19,6 +24,21 @@ spec:
         app.kubernetes.io/part-of: homelab-dns
     spec:
       dnsPolicy: Default
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+                  - key: node-role.kubernetes.io/master
+                    operator: DoesNotExist
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: unbound
+              topologyKey: kubernetes.io/hostname
       imagePullSecrets:
         - name: ghcr-secret
       securityContext:
@@ -43,11 +63,27 @@ spec:
             limits:
               cpu: 500m
               memory: 512Mi
+          # Validate an actual local DNS answer; do not make liveness depend on upstream DNS.
+          # The pinned mvance image includes drill (ldnsutils).
           readinessProbe:
-            tcpSocket:
-              port: 53
+            exec:
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  set -eu
+                  answer="$(drill @127.0.0.1 example.com. A)"
+                  printf '%s\n' "$answer" | awk '
+                    /rcode: NOERROR/ { ok=1 }
+                    /^;; ANSWER SECTION:/ { in_answer=1; next }
+                    /^;;/ { in_answer=0 }
+                    in_answer && $3 == "IN" && $4 == "A" { record=1 }
+                    END { exit !(ok && record) }
+                  '
             initialDelaySeconds: 5
-            periodSeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 4
+            failureThreshold: 2
           livenessProbe:
             tcpSocket:
               port: 53
