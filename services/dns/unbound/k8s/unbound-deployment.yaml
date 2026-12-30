@@ -19,6 +19,9 @@ spec:
       app.kubernetes.io/name: unbound
   template:
     metadata:
+      annotations:
+        # The ConfigMap is mounted via subPath; force a rolling refresh.
+        checksum/unbound-config: "7b416a77182182636bf10bb3fcb990f29bb57e9c88d33edade12367609be2069"
       labels:
         app.kubernetes.io/name: unbound
         app.kubernetes.io/part-of: homelab-dns

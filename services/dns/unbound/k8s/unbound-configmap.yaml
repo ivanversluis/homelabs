@@ -18,16 +18,14 @@ data:
       log-replies: yes
       log-servfail: yes
       interface: 0.0.0.0
-      interface: ::0
       port: 53
       do-ip4: yes
-      do-ip6: yes
+      # Use IPv4 transport only; AAAA records can still be resolved.
+      do-ip6: no
       do-udp: yes
       do-tcp: yes
-      prefer-ip6: no
 
       access-control: 0.0.0.0/0 allow
-      access-control: ::0/0 allow
 
       hide-identity: yes
       hide-version: yes
@@ -77,7 +75,6 @@ data:
       name: "."
       forward-tls-upstream: yes
       # Upstream transport is IPv4-only to match the DoT egress NetworkPolicy.
-      # IPv6 listeners and AAAA resolution remain enabled.
       # Preferred: DNS4EU unfiltered
       forward-addr: 86.54.11.100@853#unfiltered.joindns4.eu
       forward-addr: 86.54.11.200@853#unfiltered.joindns4.eu
