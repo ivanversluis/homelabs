@@ -81,14 +81,14 @@ spec:
                     END { exit !(ok && record) }
                   '
             initialDelaySeconds: 5
-            periodSeconds: 5
-            timeoutSeconds: 4
+            periodSeconds: 30
+            timeoutSeconds: 10
             failureThreshold: 2
           livenessProbe:
             tcpSocket:
               port: 53
             initialDelaySeconds: 15
-            periodSeconds: 20
+            periodSeconds: 30
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -134,7 +134,7 @@ spec:
               path: /metrics
               port: metrics
             initialDelaySeconds: 10
-            periodSeconds: 15
+            periodSeconds: 30
           livenessProbe:
             httpGet:
               path: /metrics
