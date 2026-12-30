@@ -70,6 +70,7 @@ data:
             ${KONG_LB_IP} pihole.${DOMAIN}
             ${KONG_LB_IP} homepage.${DOMAIN}
             ${KONG_LB_IP} homebox.${DOMAIN}
+            ${KONG_LB_IP} homelable.${DOMAIN}
             ${KONG_LB_IP} links.${DOMAIN}
             ${KONG_LB_IP} terminal.${DOMAIN}
             ${KONG_LB_IP} semaphore.${DOMAIN}

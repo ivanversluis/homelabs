@@ -1,0 +1,13 @@
+apiVersion: configuration.konghq.com/v1
+kind: KongPlugin
+metadata:
+  name: homelable-lan-only
+  namespace: homelable
+plugin: ip-restriction
+config:
+  allow:
+    - 172.16.20.0/24
+    - 192.168.21.0/24
+    - 192.168.201.0/24
+    # In-cluster Gatus via split-brain DNS.
+    - 10.244.0.0/16

@@ -70,6 +70,13 @@ spec:
                   key: client-secret
             - name: HOMEPAGE_OIDC_AUTO_LOGIN
               value: "true"
+            # Keep Homepage available while Homelable's Vault bootstrap is pending.
+            - name: HOMEPAGE_VAR_HOMELABLE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: homepage-homelable
+                  key: api-key
+                  optional: true
             - name: PUID
               value: "1000"
             - name: PGID
