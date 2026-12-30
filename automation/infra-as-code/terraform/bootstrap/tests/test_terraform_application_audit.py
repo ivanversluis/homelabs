@@ -123,6 +123,15 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(declared["stargate"], ("vaultwarden", "vaultwarden"))
         self.assertEqual(declared["gatus"], ("gatus", "gatus"))
         self.assertNotIn("pihole", declared)
+        self.assertNotIn("kubernetes-cli", declared)  # native OIDC, no public alias
+
+    def test_unrecognized_unpublished_declaration_still_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            child = Path(directory) / "unexpected-native"
+            child.mkdir()
+            (child / "main.tf").write_text('app_slug = "unexpected-native"\n')
+            with self.assertRaisesRegex(audit.Unavailable, "unsupported-inventory"):
+                audit.oidc_declarations(Path(directory))
 
     def test_scoped_relationships_and_redaction(self):
         app, provider, group, ent, access = (

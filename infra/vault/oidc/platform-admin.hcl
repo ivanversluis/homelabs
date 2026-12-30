@@ -145,3 +145,25 @@ path "ssh-client-signer/roles/*" {
 path "ssh-client-signer/config/ca" {
   capabilities = ["read"]
 }
+
+# Dedicated human SSH pilot only. The existing oidc and automation CA remain
+# protected by the earlier exact paths. This is still a high-trust, temporary
+# human admin policy: do not attach these capabilities to the Semaphore role.
+path "auth/oidc-ssh/config" {
+  capabilities = ["create", "read", "update", "delete"]
+}
+path "auth/oidc-ssh/role" {
+  capabilities = ["list"]
+}
+path "auth/oidc-ssh/role/homelab-human" {
+  capabilities = ["create", "read", "update", "delete"]
+}
+path "ssh-human-signer/config/ca" {
+  capabilities = ["create", "read", "update", "delete"]
+}
+path "ssh-human-signer/roles" {
+  capabilities = ["list"]
+}
+path "ssh-human-signer/roles/homelab-human" {
+  capabilities = ["create", "read", "update", "delete"]
+}
