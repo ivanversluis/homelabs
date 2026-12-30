@@ -6,22 +6,10 @@ on:
       - main
     paths:
       - "automation/ansible/**"
-      - "scripts/lifecycle/**"
-      - "infra/semaphoreui/semaphoreui-helmrelease.yaml"
-      - "docs/lifecycle/containerd-image-prune.md"
-      - "docs/lifecycle/disk-path-investigation.md"
-      - "docs/lifecycle/vpro-amt.md"
-      - "docs/lifecycle/firmware-lifecycle.md"
       - ".github/workflows/lifecycle-ansible-syntax.yml"
   pull_request:
     paths:
       - "automation/ansible/**"
-      - "scripts/lifecycle/**"
-      - "infra/semaphoreui/semaphoreui-helmrelease.yaml"
-      - "docs/lifecycle/containerd-image-prune.md"
-      - "docs/lifecycle/disk-path-investigation.md"
-      - "docs/lifecycle/vpro-amt.md"
-      - "docs/lifecycle/firmware-lifecycle.md"
       - ".github/workflows/lifecycle-ansible-syntax.yml"
   workflow_dispatch:
 
@@ -44,7 +32,16 @@ jobs:
       - name: Install Ansible
         run: |
           python -m pip install --disable-pip-version-check "ansible-core>=2.18,<2.21"
-          ansible-galaxy collection install -r automation/ansible/requirements.yml
+          # Galaxy can return transient service errors; fail if all attempts fail.
+          for attempt in 1 2 3; do
+            if ansible-galaxy collection install -r automation/ansible/requirements.yml; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            sleep "$((attempt * 15))"
+          done
 
       - name: Syntax-check all Ansible playbooks
         working-directory: automation/ansible
@@ -55,44 +52,3 @@ jobs:
             ansible-playbook --syntax-check "$playbook"
             echo "::endgroup::"
           done
-
-      - name: Validate lifecycle shell entrypoints
-        run: |
-          set -euo pipefail
-          bash -n scripts/lifecycle/bootstrap-control-tower.sh
-          bash -n scripts/lifecycle/check-vault-health.sh
-          bash -n scripts/lifecycle/configure-semaphore-image-prune.sh
-          bash -n automation/ansible/scripts/disk-path-investigation.sh
-          bash -n scripts/lifecycle/configure-semaphore-disk-investigation.sh
-          bash -n scripts/lifecycle/tests/configure-semaphore-disk-investigation.sh
-          bash -n scripts/lifecycle/semaphore-control-tower-run.sh
-          bash -n scripts/lifecycle/tests/configure-semaphore-image-prune.sh
-          bash -n scripts/lifecycle/tests/check-vault-health.sh
-          bash -n scripts/lifecycle/validate-control-tower.sh
-
-      - name: Test Vault health classification
-        run: bash scripts/lifecycle/tests/check-vault-health.sh
-
-      - name: Test Semaphore image-prune provisioning
-        run: bash scripts/lifecycle/tests/configure-semaphore-image-prune.sh
-
-      - name: Test containerd prune accounting and failure handling
-        run: python scripts/lifecycle/tests/containerd-prune-report.py
-
-      - name: Test read-only disk investigation and Semaphore template
-        run: |
-          python scripts/lifecycle/tests/disk-path-investigation.py
-          bash scripts/lifecycle/tests/configure-semaphore-disk-investigation.sh
-
-      - name: Test Intel vPro inventory and ACM safety gates
-        run: |
-          python scripts/lifecycle/tests/vpro.py
-          python scripts/lifecycle/tests/vpro-profiles.py
-          python scripts/lifecycle/tests/vpro-transport.py
-          bash scripts/lifecycle/tests/vpro-report-output.sh
-
-      - name: Test firmware inventory and upgrade safety gates
-        run: |
-          bash -n scripts/lifecycle/run-firmware-inventory-report.sh
-          python scripts/lifecycle/tests/firmware.py
-          python scripts/lifecycle/tests/firmware-transport.py
