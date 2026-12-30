@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the actual Unbound readiness command against representative drill output."""
+import hashlib
 import ipaddress
 import os
 from pathlib import Path
@@ -38,7 +39,15 @@ for rule in policy["spec"]["egress"]:
         allowed.add(network.network_address)
 assert forwarders and forwarders == allowed
 assert "forward-tls-upstream: yes" in config
-assert "do-ip6: yes" in config
+assert "do-ip6: no" in config
+assert "do-ip4: yes" in config
+assert "interface: 0.0.0.0" in config
+assert not any(line.strip().startswith("interface:") and ":" in line.split("interface:", 1)[1]
+               for line in config.splitlines())
+assert "access-control: ::0/0 allow" not in config
+assert release["spec"]["template"]["metadata"]["annotations"]["checksum/unbound-config"] == hashlib.sha256(
+    (root / "unbound-configmap.yaml").read_bytes()).hexdigest()
+assert release["spec"]["strategy"]["rollingUpdate"]["maxUnavailable"] == 0
 
 header = ";; ->>HEADER<<- opcode: QUERY, rcode: "
 answer = "example.com. 300 IN A 192.0.2.1\n"
