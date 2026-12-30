@@ -1,0 +1,29 @@
+---
+# Management VM: Authentik OIDC via CoreDNS split-horizon and Kong.
+# KubeVirt masquerade traffic is attributed to the virt-launcher pod.
+# Calico sees the proxy's post-DNAT HTTPS container port (8443).
+# No LAN DNS, HTTP, Kong admin API, or other VM egress is granted.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-debian-bookworm-egress-kong-https
+  namespace: vms
+spec:
+  podSelector:
+    matchLabels:
+      app: debian-bookworm
+      kubevirt.io: virt-launcher
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kong
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: kong
+              app.kubernetes.io/component: app
+      ports:
+        - protocol: TCP
+          port: 8443

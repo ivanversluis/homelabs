@@ -45,6 +45,8 @@ playbooks/
   99-vpro-configure.yml              manual single-node post-ACM reconciliation
   100-firmware-inventory.yml        fleet BIOS, device firmware, LVFS and tool inventory
   101-firmware-upgrade.yml          single-node bootstrap/plan/stage/verify
+  102-kubernetes-oidc-inventory.yml read-only API authentication and kubeadm drift
+  103-kubernetes-oidc-configure.yml supervised plan/runtime/persist reconciliation
 ```
 
 ## Two SSH routes
@@ -92,3 +94,6 @@ AMT, TPM, storage and other firmware inventory, prerequisite provisioning, and a
 - Never disable global `PasswordAuthentication` — only the `ansible` account is
   certificate-only.
 - Never widen the Semaphore→node SSH NetworkPolicy beyond the four explicit node `/32`s.
+
+See the [Kubernetes OIDC lifecycle runbook](../../docs/lifecycle/kubernetes-oidc.md) for
+read-only drift inventory, supervised reconciliation and headless device authentication.

@@ -1,0 +1,12 @@
+---
+# Plan-only by default. Runtime and persistent kubeadm changes are separate.
+- name: Supervised Kubernetes API OIDC reconciliation
+  hosts: control_plane
+  gather_facts: false
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    oidc_action: "{{ lookup('ansible.builtin.env', 'OIDC_ACTION') | default('plan', true) }}"
+  roles:
+    - kubernetes_oidc

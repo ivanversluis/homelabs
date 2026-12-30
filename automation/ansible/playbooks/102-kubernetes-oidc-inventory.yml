@@ -1,0 +1,11 @@
+---
+# Read-only; issuer URLs, audiences and token values never enter the report.
+- name: Inventory Kubernetes API authentication and kubeadm persistence
+  hosts: control_plane
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  vars:
+    oidc_action: audit
+  roles:
+    - kubernetes_oidc

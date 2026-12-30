@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - vms-namespace.yaml
   - vms-netpol.yaml
+  - debian-bookworm-kong-netpol.yaml
   - vms-externalsecret.yaml
   - debian-bookworm-vm.yaml
   - debian-bookworm-ssh-service.yaml
