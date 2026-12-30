@@ -1,0 +1,19 @@
+name: Kong Availability Validation
+on:
+  pull_request:
+    paths:
+      - "services/gateway/kong/core/kong-helmrelease.yaml"
+      - "scripts/lifecycle/tests/test-kong-availability.py"
+      - ".github/workflows/kong-availability.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/kong-test"
+          "$RUNNER_TEMP/kong-test/bin/python" -m pip install PyYAML==6.0.3
+          "$RUNNER_TEMP/kong-test/bin/python" scripts/lifecycle/tests/test-kong-availability.py

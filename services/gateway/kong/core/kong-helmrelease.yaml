@@ -25,6 +25,33 @@ spec:
     remediation:
       retries: 5
   values:
+    # Two independent DB-less gateway/controller pairs, with one available during disruption.
+    replicaCount: 2
+    updateStrategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxUnavailable: 0
+        maxSurge: 1
+    podDisruptionBudget:
+      enabled: true
+      minAvailable: 1
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: node-role.kubernetes.io/control-plane
+                  operator: DoesNotExist
+                - key: node-role.kubernetes.io/master
+                  operator: DoesNotExist
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: kong
+                app.kubernetes.io/instance: kong
+                app.kubernetes.io/component: app
+            topologyKey: kubernetes.io/hostname
     # ─────────────────────────────────────────────
     # Proxy (data plane) — MetalLB LoadBalancer IP
     # ─────────────────────────────────────────────
