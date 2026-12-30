@@ -121,6 +121,16 @@ scrape_configs:
     scrape_interval: 30s
     scrape_timeout: 10s
 
+  # Internal telemetry collector health; no upstream requests on scrape.
+  - job_name: 'ntc-worker'
+    static_configs:
+      - targets: ['ntc-worker-metrics.network-telemetry.svc.cluster.local:9108']
+        labels:
+          service: 'ntc-worker'
+          app: 'dns'
+    scrape_interval: 30s
+    scrape_timeout: 5s
+
   # Unbound exporter (dns namespace)
   - job_name: 'unbound-exporter'
     static_configs:

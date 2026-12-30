@@ -28,7 +28,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: ntc-preflight
-          image: ghcr.io/ivanversluis/network-telemetry-collector:v0.1.0@sha256:a9ac7b92f828274eff015d36e864c4d1a815dfa9131492255438ad8046529661
+          image: ghcr.io/ivanversluis/network-telemetry-collector:v0.2.0
           command: [/bin/sh, -ec]
           args:
             - |
@@ -48,7 +48,9 @@ spec:
               except Exception:
                   raise SystemExit("ClickHouse writer grant check failed")
               PYCODE
-              ntc --config /config/pihole/collector.yaml upstream probe dns-01 >/dev/null
+              # Explicit reviewed checkpoint-coverage transition. No upstream HTTP in init.
+              ntc --config /config/pihole/collector.yaml state start-live dns-01 \
+                --legacy-backfill 1h --legacy-page-size 500 --confirm-generation v1 --acknowledge-gap
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -86,8 +88,12 @@ spec:
               mountPath: /tmp
       containers:
         - name: ntc-worker
-          image: ghcr.io/ivanversluis/network-telemetry-collector:v0.1.0@sha256:a9ac7b92f828274eff015d36e864c4d1a815dfa9131492255438ad8046529661
-          args: [--config, /config/pihole/collector.yaml, run]
+          image: ghcr.io/ivanversluis/network-telemetry-collector:v0.2.0
+          args: [--config, /config/pihole/collector.yaml, run, --metrics-host, "0.0.0.0", --metrics-port, "9108"]
+          ports:
+            - name: metrics
+              containerPort: 9108
+              protocol: TCP
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

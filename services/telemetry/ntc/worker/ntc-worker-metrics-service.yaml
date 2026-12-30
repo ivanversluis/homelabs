@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ntc-worker-metrics
+  namespace: network-telemetry
+  labels:
+    app.kubernetes.io/name: ntc-worker
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: ntc-worker
+  ports:
+    - name: metrics
+      port: 9108
+      targetPort: metrics
+      protocol: TCP
