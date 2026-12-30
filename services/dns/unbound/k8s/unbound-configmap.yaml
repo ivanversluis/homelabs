@@ -76,14 +76,12 @@ data:
     forward-zone:
       name: "."
       forward-tls-upstream: yes
+      # Upstream transport is IPv4-only to match the DoT egress NetworkPolicy.
+      # IPv6 listeners and AAAA resolution remain enabled.
       # Preferred: DNS4EU unfiltered
       forward-addr: 86.54.11.100@853#unfiltered.joindns4.eu
       forward-addr: 86.54.11.200@853#unfiltered.joindns4.eu
-      forward-addr: 2a13:1001::86:54:11:100@853#unfiltered.joindns4.eu
-      forward-addr: 2a13:1001::86:54:11:200@853#unfiltered.joindns4.eu
       # Fallback 1: Mullvad base / extended
       forward-addr: 194.242.2.4@853#base.dns.mullvad.net
       forward-addr: 194.242.2.5@853#extended.dns.mullvad.net
-      forward-addr: 2a07:e340::4@853#base.dns.mullvad.net
-      forward-addr: 2a07:e340::5@853#extended.dns.mullvad.net
       # Fallback 2: Quad9 unsecured-filter variant disabled here; use unfiltered-ish security tradeoff if desired later
