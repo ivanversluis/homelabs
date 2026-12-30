@@ -89,7 +89,7 @@ spec:
       containers:
         - name: ntc-worker
           image: ghcr.io/ivanversluis/network-telemetry-collector:v0.2.0
-          args: [--config, /config/pihole/collector.yaml, run, --metrics-host, "0.0.0.0", --metrics-port, "9108"]
+          args: [--config, /config/pihole/collector.yaml, run, --metrics-host, "$(NTC_METRICS_HOST)", --metrics-port, "9108"]
           ports:
             - name: metrics
               containerPort: 9108
@@ -100,6 +100,10 @@ spec:
             capabilities:
               drop: [ALL]
           env:
+            - name: NTC_METRICS_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
             - name: CLICKHOUSE_WRITER_PASSWORD
               valueFrom:
                 secretKeyRef:
