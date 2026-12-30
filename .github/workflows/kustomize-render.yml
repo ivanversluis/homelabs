@@ -62,5 +62,8 @@ jobs:
       - name: Validate mutable image baseline
         run: python3 scripts/validate-mutable-images.py
 
+      - name: Verify ClickHouse Vault bootstrap with synthetic secrets
+        run: bash services/telemetry/clickhouse/bootstrap/test-clickhouse-vault-bootstrap.sh
+
       - name: Render manifests with synthetic substitutions
         run: bash scripts/validate-kustomizations.sh

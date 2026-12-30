@@ -1,0 +1,28 @@
+name: ClickHouse Permissions
+
+on:
+  pull_request:
+    paths:
+      - "services/telemetry/clickhouse/**"
+      - ".github/workflows/clickhouse-permissions.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "services/telemetry/clickhouse/**"
+      - ".github/workflows/clickhouse-permissions.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dormant-writer:
+    name: Dormant writer authorization
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Verify the deployed ClickHouse users template and effective permissions
+        run: bash services/telemetry/clickhouse/bootstrap/test-clickhouse-permissions.sh
