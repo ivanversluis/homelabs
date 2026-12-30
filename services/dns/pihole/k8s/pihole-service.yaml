@@ -22,4 +22,8 @@ spec:
       port: 80
       targetPort: http
       protocol: TCP
+    - name: https
+      port: 443
+      targetPort: https
+      protocol: TCP
   type: ClusterIP

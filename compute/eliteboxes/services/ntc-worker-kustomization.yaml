@@ -13,11 +13,7 @@ spec:
   dependsOn:
     - name: ntc-migration
     - name: longhorn
+    - name: pihole
   sourceRef:
     kind: GitRepository
     name: flux-system
-  postBuild:
-    substituteFrom:
-      - kind: Secret
-        name: ntc-upstream-network
-        optional: false

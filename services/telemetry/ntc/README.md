@@ -21,58 +21,86 @@ The image uses UID/GID 65532 and its `ntc` entrypoint.
    guarantee; the additional 1Gi RWO collector PVC uses `longhorn-worker`.
    Confirm free capacity for Longhorn replicas and snapshots. Stop ingestion
    before either volume becomes full; do not reduce durability to make room.
-4. Choose the **existing trusted HTTPS Pi-hole endpoint** (port 443) tested by
-   NTC, not a public tunnel or the plaintext cluster service. The endpoint must
-   resolve to one private RFC1918 IPv4 address, with a matching TLS name and
-   trusted CA. This PR intentionally does not modify the live Pi-hole DNS
-   workload. For the Kubernetes Pi-hole currently exposing only HTTP, or
-   multiple source IPs, first review a separate HTTPS/source-network change.
-   Generate a dedicated Pi-hole app password (not the administrator password)
-   and confirm the API supports query retrieval. Prepare the public CA bundle
-   from the trusted source, not a certificate obtained from an unverified peer.
+4. Generate the Pi-hole v6 application password (Settings > Web Interface/API,
+   Expert mode > Configure app password). Leave app password configuration
+   changes disabled. Pi-hole's built-in HTTPS listener will use a dedicated
+   certificate for `pihole.pihole.svc.cluster.local`; the existing HTTP route,
+   DNS ports and probes remain unchanged. No Kong or Cloudflare changes.
 
-In a trusted Bash session with kubectl and jq, authenticate to the active Vault
-pod using your authorized operator session. Input only locally; no private
-addresses, credentials or CA private keys go into Git:
+### Prepare TLS before the Pi-hole rollout
+
+On the reviewed PR branch, pre-create the certificate resources in the existing
+Pi-hole namespace. This is intentionally a pre-merge step on an existing
+single-replica DNS service: avoid stopping Pi-hole while waiting for initial
+certificate issuance. The same resources are declared in the Pi-hole Flux
+Kustomization, so Flux adopts them after merge. On a new cluster cert-manager
+reconciles them after the namespace is created; the Pod waits for its Secret.
+No private key leaves the Pi-hole namespace.
+
+```bash
+kubectl apply -k services/dns/pihole/k8s/tls
+kubectl -n pihole wait --for=condition=Ready certificate/pihole-ntc-ca --timeout=5m
+kubectl -n pihole wait --for=condition=Ready certificate/pihole-ntc-server --timeout=5m
+kubectl -n pihole get certificate pihole-ntc-ca pihole-ntc-server
+```
+
+Check the server DNS name and the CA chain before storing the app password.
+Use only the public CA certificate, never the CA signing key or combined PEM:
+
+```bash
+set -o pipefail
+umask 077
+PIHOLE_CA=$(mktemp)
+kubectl -n pihole get secret pihole-ntc-ca -o jsonpath='{.data.tls\.crt}' |
+  base64 -d > "$PIHOLE_CA"
+kubectl -n pihole get secret pihole-ntc-server-tls -o jsonpath='{.data.tls\.crt}' |
+  base64 -d |
+  openssl verify -CAfile "$PIHOLE_CA" -verify_hostname pihole.pihole.svc.cluster.local /dev/stdin
+```
+
+With a successful TLS verification, authenticate to the active Vault pod and
+seed the NTC source secret (run from a trusted Bash session):
 
 ```bash
 export ACTIVE=vault-0 # change to actual active member
 kubectl -n vault exec -it "$ACTIVE" -c vault -- vault login -no-print
-read -rp 'Pi-hole verified HTTPS URL: ' PIHOLE_ENDPOINT
-read -rp 'Pi-hole private IPv4 /32: ' PIHOLE_CIDR
-read -rp 'Path to trusted Pi-hole CA PEM: ' PIHOLE_CA
 read -rsp 'Pi-hole app password: ' PIHOLE_APP_PASSWORD; echo
-printf '%s' "$PIHOLE_APP_PASSWORD" | jq -Rs \
-  --arg endpoint "$PIHOLE_ENDPOINT" --arg cidr "$PIHOLE_CIDR" \
-  --rawfile ca "$PIHOLE_CA" \
-  '{endpoint:$endpoint,cidr:$cidr,ca:$ca,app_password:.}' |
+printf '%s' "$PIHOLE_APP_PASSWORD" | jq -Rs --rawfile ca "$PIHOLE_CA" \
+  '{ca:$ca,app_password:.}' |
   kubectl -n vault exec -i "$ACTIVE" -c vault -- \
     vault kv put -mount=secret -cas=0 services/telemetry/ntc/pihole -
-unset PIHOLE_APP_PASSWORD PIHOLE_ENDPOINT PIHOLE_CIDR PIHOLE_CA
+unset PIHOLE_APP_PASSWORD
+rm -f "$PIHOLE_CA"
+unset PIHOLE_CA
 ```
 
 CAS 0 prevents overwriting any earlier entry. For existing entries, use a
-reviewed, version-checked rotation rather than deleting the secret. The source
-address selector is synced separately (without credentials) into the Flux
-namespace and must be an RFC1918 /32. It restricts worker HTTPS egress. DNS
-egress is limited to kube-system port 53; upstream and ClickHouse TLS remain
-verified. Keep the upstream URI and allowed IP consistent. For a changed
-source identity, explicitly review the source generation and durable state;
-do not reuse a watermark across unrelated sources.
+reviewed, version-checked rotation rather than deleting the secret. No endpoint,
+CIDR or CA private key is stored in this source secret. Worker egress is limited
+to the Pi-hole namespace and workload selector on TCP 443, and Pi-hole admits
+NTC worker pods on that port. DNS egress is limited to kube-system port 53.
+The CA is dedicated to this service; monitor expiry and plan CA renewal with
+overlapping trust before rotation. cert-manager renews the leaf; verify Pi-hole
+serves the renewed certificate and schedule a rollout if it has not reloaded.
+Do not restart the CA or discard its Secret on renewal.
+
+Pi-hole is single-replica with a Recreate strategy: the first certificate
+mount changes its Pod template and requires one brief, planned DNS interruption.
+Before merging, ensure cert-manager reports both Certificates Ready and verify
+the leaf/CA as above. Do not merge while DNS availability cannot tolerate a restart.
 
 ## Rollout
 
 Three Flux reconcilers gate ingestion:
 - `ntc-bootstrap`: ESO projects the private registry configuration, separate
-  migrator/writer passwords, public ClickHouse and Pi-hole CA, source config,
-  and private egress selector.
+  migrator/writer passwords, public ClickHouse and Pi-hole CA, and source config.
 - `ntc-migration`: waits for bootstrap and ClickHouse. Executes the released
   NTC image's checksum-validated additive migrations once under the
   migrator identity; never copies SQL into the homelab repository. The
   versioned Job remains so Flux can track completion. On failure diagnose
   first, then delete only the failed Job and reconcile to retry the same
   idempotent migrations. For a future release use a reviewed new Job name.
-- `ntc-worker`: waits for successful migration and Longhorn. Preflight
+- `ntc-worker`: waits for successful migration, Pi-hole and Longhorn. Preflight
   validates the configuration, verifies destination TLS/auth, tests writer
   INSERT grants and probes source TLS/auth without printing probe results.
   The worker has no migration credential. The updated ClickHouse template
@@ -81,6 +109,8 @@ Three Flux reconcilers gate ingestion:
 
 ```bash
 flux reconcile kustomization flux-system -n flux-system --with-source
+flux reconcile kustomization pihole -n flux-system --timeout=5m
+kubectl -n pihole rollout status deployment/pihole --timeout=5m
 flux reconcile kustomization clickhouse-bootstrap -n flux-system --timeout=5m
 flux reconcile kustomization clickhouse -n flux-system --timeout=10m
 flux reconcile kustomization ntc-bootstrap -n flux-system --timeout=5m
@@ -103,6 +133,10 @@ every 60s, uses an initial one-hour lookback and caps the spool at 128MiB
 Recreate and one replica to preserve single-writer watermark state.
 
 ## Pause or rollback
+
+For Pi-hole TLS rollback, pause the worker first, then revert only the Pi-hole TLS
+mount, port and network policy changes by reviewed GitOps PR. Retain the DNS PVC,
+and verify that the original HTTP route and DNS recovery work.
 
 For an urgent pause, suspend the worker Kustomization and scale the worker to
 zero. Then submit a reviewed GitOps change (replicas zero or suspension)

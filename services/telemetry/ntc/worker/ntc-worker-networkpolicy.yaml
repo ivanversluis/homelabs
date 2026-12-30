@@ -26,9 +26,12 @@ spec:
         - protocol: TCP
           port: 8443
     - to:
-        - ipBlock:
-            # Required Vault-derived /32, never a broad network or public route.
-            cidr: ${NTC_PIHOLE_CIDR}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: pihole
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pihole
       ports:
         - protocol: TCP
           port: 443
