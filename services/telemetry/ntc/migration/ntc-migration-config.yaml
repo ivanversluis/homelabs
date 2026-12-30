@@ -1,0 +1,17 @@
+version: 1
+collector:
+  state_directory: /tmp
+  spool_max_bytes: 134217728
+  poll_concurrency: 1
+  batch_size: 500
+destinations:
+  - id: analytics
+    type: clickhouse
+    endpoint: https://clickhouse.network-telemetry.svc.cluster.local:8443
+    ca_file: /config/clickhouse/clickhouse.pem
+    credentials_ref:
+      env: CLICKHOUSE_WRITER_PASSWORD
+    options:
+      database: network_telemetry
+      user: ntc_writer
+upstreams: []

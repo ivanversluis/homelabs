@@ -28,3 +28,25 @@ spec:
       ports:
         - protocol: TCP
           port: 8443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: clickhouse-allow-ntc
+  namespace: network-telemetry
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: clickhouse
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ntc-worker
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ntc-migrator
+      ports:
+        - protocol: TCP
+          port: 8443

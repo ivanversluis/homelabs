@@ -1,0 +1,143 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ntc-worker
+  namespace: network-telemetry
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ntc-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ntc-worker
+    spec:
+      serviceAccountName: ntc-worker
+      automountServiceAccountToken: false
+      nodeSelector:
+        node.longhorn.io/create-default-disk: "true"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: ntc-preflight
+          image: ghcr.io/ivanversluis/network-telemetry-collector:v0.1.0@sha256:a9ac7b92f828274eff015d36e864c4d1a815dfa9131492255438ad8046529661
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              ntc --config /config/pihole/collector.yaml config validate
+              ntc --config /config/pihole/collector.yaml destination probe
+              # A stale phase-1 ClickHouse pod can authenticate but cannot write.
+              # Require the six reviewed grants before starting ingestion.
+              python - <<'PYCODE'
+              from pathlib import Path
+              from network_telemetry.config import load_config
+              from network_telemetry.destinations.clickhouse import ClickHouse, TABLES
+              try:
+                  ch = ClickHouse(load_config(Path("/config/pihole/collector.yaml")).destination)
+                  for table in TABLES.values():
+                      if ch.query(f"CHECK GRANT INSERT ON network_telemetry.{table}").strip() != b"1":
+                          raise RuntimeError("required grant missing")
+              except Exception:
+                  raise SystemExit("ClickHouse writer grant check failed")
+              PYCODE
+              ntc --config /config/pihole/collector.yaml upstream probe dns-01 >/dev/null
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          env:
+            - name: CLICKHOUSE_WRITER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ntc-writer-credentials
+                  key: password
+            - name: PIHOLE_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ntc-pihole
+                  key: app_password
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+              ephemeral-storage: 128Mi
+          volumeMounts:
+            - name: state
+              mountPath: /state
+            - name: pihole
+              mountPath: /config/pihole
+              readOnly: true
+            - name: ca
+              mountPath: /config/clickhouse
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: ntc-worker
+          image: ghcr.io/ivanversluis/network-telemetry-collector:v0.1.0@sha256:a9ac7b92f828274eff015d36e864c4d1a815dfa9131492255438ad8046529661
+          args: [--config, /config/pihole/collector.yaml, run]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          env:
+            - name: CLICKHOUSE_WRITER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ntc-writer-credentials
+                  key: password
+            - name: PIHOLE_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ntc-pihole
+                  key: app_password
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+              ephemeral-storage: 128Mi
+          volumeMounts:
+            - name: state
+              mountPath: /state
+            - name: pihole
+              mountPath: /config/pihole
+              readOnly: true
+            - name: ca
+              mountPath: /config/clickhouse
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: ntc-worker-state
+        - name: pihole
+          secret:
+            secretName: ntc-pihole
+            items:
+              - key: collector.yaml
+                path: collector.yaml
+              - key: pihole.pem
+                path: pihole.pem
+        - name: ca
+          secret:
+            secretName: ntc-clickhouse-ca
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

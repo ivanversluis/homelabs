@@ -61,6 +61,7 @@ for index in "${!kustomizations[@]}"; do
     -e 's/${KONG_EXTERNAL_LB_IP}/192.0.2.11/g' \
     -e 's/${MIKROTIK_IP}/192.0.2.12/g' \
     -e 's#${GOODWE_INVERTER_CIDR}#192.0.2.0/24#g' \
+    -e 's#${NTC_PIHOLE_CIDR}#192.0.2.20/32#g' \
     "$rendered" >"$substituted"
 
   if grep -vE '^[[:space:]]*#' "$substituted" |

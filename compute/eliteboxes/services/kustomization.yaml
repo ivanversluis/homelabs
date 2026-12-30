@@ -15,3 +15,6 @@ resources:
   - home-exporters-kustomization.yaml
   - clickhouse-bootstrap-kustomization.yaml
   - clickhouse-kustomization.yaml
+  - ntc-bootstrap-kustomization.yaml
+  - ntc-migration-kustomization.yaml
+  - ntc-worker-kustomization.yaml

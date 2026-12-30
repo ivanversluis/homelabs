@@ -1,0 +1,18 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: ntc-migration
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./services/telemetry/ntc/migration
+  prune: true
+  force: false
+  wait: true
+  timeout: 10m
+  dependsOn:
+    - name: ntc-bootstrap
+    - name: clickhouse
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

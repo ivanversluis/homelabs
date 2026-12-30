@@ -1,0 +1,34 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ntc-worker-egress
+  namespace: network-telemetry
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ntc-worker
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: clickhouse
+      ports:
+        - protocol: TCP
+          port: 8443
+    - to:
+        - ipBlock:
+            # Required Vault-derived /32, never a broad network or public route.
+            cidr: ${NTC_PIHOLE_CIDR}
+      ports:
+        - protocol: TCP
+          port: 443
