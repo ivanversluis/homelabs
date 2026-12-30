@@ -91,6 +91,10 @@ If the answer is yes or uncertain, stop and split/stage the reconciliation befor
 - `compute/synology/workloads/apps/portainer/` is repository organization only and must not be added to the `k8s-homelab` Flux root.
 - `infra/openclaw/` remains infrastructure because it is a Kubernetes operations agent; do not move it to workloads as part of Wave 3.
 
+## Service Availability at Onboarding
+
+Follow [ADR 0001](../docs/architecture/adr/0001-service-availability-at-onboarding.md) and the [availability standard](../docs/architecture/availability-standard.md). Explicitly choose single-instance, recoverable, or redundant (HA) availability for new services and changes to availability class. Single small applications may use one replica; do not scale stateful applications without confirming their data and quorum model. For HA, review functional readiness, Service endpoint gating, distinct failure domains, safe disruption/updates, dependency health and failover acceptance. Record exceptions and recovery expectations. The advisory validator is report-only until enforcement is separately approved.
+
 ## External Source Safety Policy
 
 1. Never execute remote manifests/scripts directly from URLs.

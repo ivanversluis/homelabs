@@ -1,0 +1,23 @@
+name: Service Availability Advisory
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - "platform/**"
+      - "services/**"
+      - "workloads/**"
+      - "docs/architecture/**"
+      - "scripts/lifecycle/validate-service-availability.py"
+      - ".github/workflows/service-availability-validation.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/availability"
+          "$RUNNER_TEMP/availability/bin/python" -m pip install PyYAML==6.0.3
+          "$RUNNER_TEMP/availability/bin/python" scripts/lifecycle/validate-service-availability.py

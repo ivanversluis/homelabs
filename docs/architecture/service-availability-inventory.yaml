@@ -1,0 +1,42 @@
+# Explicit classifications; this is a report-only starting inventory.
+# Other services are unclassified, not automatically noncompliant.
+services:
+  - name: unbound
+    class: redundant
+    path: services/dns/unbound/k8s/unbound-deployment.yaml
+    kind: Deployment
+    minReplicas: 2
+  - name: kong
+    class: redundant
+    path: services/gateway/kong/core/kong-helmrelease.yaml
+    kind: HelmRelease
+    chart: kong
+    minReplicas: 2
+  - name: vault
+    class: redundant
+    path: infra/vault/helmrelease.yaml
+    kind: HelmRelease
+    chart: vault
+    minReplicas: 3
+  - name: cloudflare-tunnel
+    class: redundant
+    path: services/tunnel/cloudflare/k8s/cloudflare-tunnel-deployment.yaml
+    kind: Deployment
+    minReplicas: 2
+    placementPatch: services/tunnel/cloudflare/k8s/cloudflare-tunnel-affinity-patch.yaml
+  - name: pihole
+    class: recoverable
+    path: services/dns/pihole/k8s/pihole-deployment.yaml
+    kind: Deployment
+    target: redundant
+  - name: authentik-server
+    class: recoverable
+    path: services/identity/authentik/k8s/authentik-deployment.yaml
+    kind: Deployment
+    target: redundant
+
+# Intentional peer discovery exception, not an ordinary client endpoint.
+peerDiscoveryExceptions:
+  - namespace: vault
+    name: vault-internal
+    rationale: Headless Raft peer discovery must resolve sealed/unready members.
