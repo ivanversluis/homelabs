@@ -1,0 +1,60 @@
+name: Software lifecycle audit
+on:
+  schedule:
+    - cron: "30 7 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "docs/lifecycle/software-lifecycle.json"
+      - "scripts/lifecycle/software-lifecycle-audit.py"
+      - "scripts/lifecycle/tests/test_software_lifecycle_audit.py"
+      - ".github/workflows/software-lifecycle-audit.yml"
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Validate audit and Git coverage
+        run: |
+          python3 scripts/lifecycle/tests/test_software_lifecycle_audit.py
+          python3 scripts/lifecycle/software-lifecycle-audit.py --offline --format summary
+      - name: Check public upstream releases and support
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          python3 scripts/lifecycle/software-lifecycle-audit.py > "$RUNNER_TEMP/software-lifecycle.json"
+          status=$?
+          set -e
+          jq -e '.results | type == "array"' "$RUNNER_TEMP/software-lifecycle.json" >/dev/null
+          {
+            echo '## Software lifecycle (Git desired state only)'
+            printf '| Application | Desired image | Upstream release | Support | Release |\n|---|---|---|---|---|\n'
+            jq -r '.results[] | "| \(.id) | \(.desired_image // "unknown") | \(.upstream_release // "unknown") | \(.support_status) | \(.release_status) |"' "$RUNNER_TEMP/software-lifecycle.json"
+            echo
+            echo 'File-level reference coverage:'
+            jq -c '.coverage' "$RUNNER_TEMP/software-lifecycle.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Notify lifecycle exceptions via existing Discord webhook
+        if: always() && github.event_name != 'pull_request'
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "Discord webhook not configured."
+            exit 0
+          fi
+          report="$RUNNER_TEMP/software-lifecycle.json"
+          if ! jq -e '.results | type == "array"' "$report" >/dev/null 2>&1; then
+            description="Lifecycle audit failed before creating a valid report."
+          else
+            description=$(jq -r '[.results[] | select(.support_status == "eol" or .support_status == "eol-soon" or .release_status == "update-available" or .release_status == "lookup-failed" or .release_status == "desired-unknown") | "\(.id): \(.support_status), \(.release_status)"] | join("\n")' "$report")
+            if [ -z "$description" ]; then exit 0; fi
+          fi
+          payload=$(jq -n --arg description "$description" --arg url "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" '{embeds: [{title: "Software lifecycle exceptions", description: $description, url: $url, color: 15105570}]}')
+          curl --fail --silent --show-error --retry 2 --connect-timeout 5 --max-time 15 -H "Content-Type: application/json" --data "$payload" "$DISCORD_WEBHOOK_URL" >/dev/null
