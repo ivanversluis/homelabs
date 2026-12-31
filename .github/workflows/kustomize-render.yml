@@ -65,5 +65,8 @@ jobs:
       - name: Verify ClickHouse Vault bootstrap with synthetic secrets
         run: bash services/telemetry/clickhouse/bootstrap/test-clickhouse-vault-bootstrap.sh
 
+      - name: Verify Pi-hole DNS probe with synthetic responses
+        run: bash services/dns/pihole/k8s/test-pihole-dns-healthcheck.sh
+
       - name: Render manifests with synthetic substitutions
         run: bash scripts/validate-kustomizations.sh

@@ -11,3 +11,9 @@ resources:
   - pihole-exporter-deployment.yaml
   - pihole-exporter-service.yaml
   - tls
+configMapGenerator:
+  - name: pihole-dns-healthcheck
+    namespace: pihole
+    files:
+      - pihole-dns-healthcheck.conf
+      - pihole-dns-healthcheck.sh
