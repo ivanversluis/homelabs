@@ -152,9 +152,30 @@ credentials; registry pull secrets rotate via ESO.
 
 ## v0.2 bounded collector rollout (release gate)
 
-**Do not merge the v0.2 deployment draft until the NTC v0.2.0 release has passed J1–J5,
-the immutable multi-architecture digest is recorded, and all three v0.2.0 image references
-(worker init, worker and operator-only import example) are pinned to that digest.**
+**The worker is deliberately scaled to zero pending the approved v0.2 release.**
+Do not resume live collection until J1–J5 have passed and all three image references
+(worker init, worker and operator-only import example) use the same immutable
+build tag and multi-architecture digest. The GitOps validation rejects an
+active worker with an unpinned reference. No placeholder digest is accepted.
+
+After the NTC J4 environment approval and successful J5, use the existing
+authenticated GitHub CLI to retrieve release evidence from the NTC repository
+and prepare this branch (no cross-repository token or direct cluster changes):
+
+```bash
+read -rp 'Successful NTC release workflow run ID: ' NTC_RUN
+# Only add --activate after stopped-state backup, same database generation and gap review.
+python3 scripts/ntc-release-handoff.py --run-id "$NTC_RUN" --activate
+python3 scripts/ntc-release-handoff.py --check
+git diff -- services/telemetry/ntc
+```
+
+The helper verifies the trusted main run, every gate and the J4 release artifact,
+then updates all three image refs. Commit and push only to a reviewed PR branch.
+For later OS-only rebuilds, use the same command without `--activate` to preserve
+the current replica count. Never move a stable image tag or automatically deploy
+a scheduled rebuild. GitOps remains the approval boundary for each deployment.
+
 The v0.1 migration Job remains unchanged: no new ClickHouse DDL is needed.
 
 1. Merge and validate the Pi-hole application-level DNS probe independently. Stop the
@@ -177,6 +198,7 @@ The v0.1 migration Job remains unchanged: no new ClickHouse DDL is needed.
 flux reconcile kustomization flux-system -n flux-system --with-source
 flux reconcile kustomization ntc-bootstrap -n flux-system
 kubectl -n network-telemetry wait --for=condition=Ready externalsecret/ntc-pihole --timeout=3m
+flux resume kustomization ntc-worker -n flux-system
 flux reconcile kustomization ntc-worker -n flux-system
 kubectl -n network-telemetry rollout status deployment/ntc-worker --timeout=5m
 kubectl -n network-telemetry exec deployment/ntc-worker -- ntc --config /config/pihole/collector.yaml status
