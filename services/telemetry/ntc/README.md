@@ -2,9 +2,10 @@
 
 This is the first ingestion stage: one Pi-hole v6 source, one collector and
 ClickHouse HTTPS, no listener, external ingress, or new public routes.
-The image is the approved multi-platform v0.1.0 release, pinned to the manifest
-digest recorded by NTC's successful J5 GitOps handoff (workflow run 49109689512).
-The image uses UID/GID 65532 and its `ntc` entrypoint.
+The worker uses the approved v0.2.2 AMD64 release pinned to the digest
+recorded by NTC's successful J5 GitOps handoff (workflow run 53177309938).
+The completed v0.1.0 migration remains unchanged. The image uses UID/GID
+65532 and its `ntc` entrypoint.
 
 ## Before merging this worker rollout
 
@@ -105,7 +106,7 @@ Three Flux reconcilers gate ingestion:
   credentials. The migration command uses only the ClickHouse destination.
 - `ntc-worker`: waits for successful migration, Pi-hole and Longhorn. Preflight
   validates the configuration, verifies destination TLS/auth, tests writer
-  INSERT grants and probes source TLS/auth without printing probe results.
+  INSERT grants without polling Pi-hole in init.
   The worker has no migration credential. The updated ClickHouse template
   uses a new ESO Secret name, triggering a rollout and preventing mounting
   the old grants; the preflight also rejects a stale usage-only server.
@@ -131,7 +132,7 @@ In Grafana Explore use `SELECT count() FROM network_telemetry.v_dns_queries`
 and `SELECT count() FROM network_telemetry.v_source_health`; verify counts
 advance over multiple poll intervals, without exporting real telemetry. Check
 spool status, disk utilization and health frequently. The collector polls
-every 60s, uses an initial one-hour lookback and caps the spool at 128MiB
+every 60s, uses an initial 60-second lookback and caps the spool at 128MiB
 (logical queue; SQLite WAL and filesystem usage can be larger). It uses
 Recreate and one replica to preserve single-writer watermark state.
 
@@ -150,43 +151,64 @@ For credential changes, wait for ESO, then coordinate a ClickHouse rollout
 (for password hashes), and restart the worker to read refreshed environment
 credentials; registry pull secrets rotate via ESO.
 
-## v0.2 bounded collector rollout (release gate)
+## v0.2.2 memory-only collector rollout (release gate)
 
-**Do not merge the v0.2 deployment draft until the NTC v0.2.0 release has passed J1–J5,
-the immutable multi-architecture digest is recorded, and all three v0.2.0 image references
-(worker init, worker and operator-only import example) are pinned to that digest.**
-The v0.1 migration Job remains unchanged: no new ClickHouse DDL is needed.
+The reviewed main release (NTC workflow run 53177309938, J1–J5 successful,
+AMD64) is pinned by immutable build tag and manifest digest in worker init,
+worker, and suspended operator-only import example. The completed migration
+Job is unchanged: no DDL or namespace, credential, policy, route, or PVC
+change. The release handoff helper remains the validation boundary for later
+releases; never deploy the moving latest tag.
 
-1. Merge and validate the Pi-hole application-level DNS probe independently. Stop the
-   old collector and confirm DNS/WebUI availability. Back up the stopped NTC state to
-   independent storage and confirm ClickHouse and Longhorn headroom. Do not mount or
-   copy a running SQLite database directly.
-2. Confirm same Pi-hole database generation and approve the coverage gap from the
-   old worker to the new live window. The reviewed init command performs an explicit
-   one-time v1-to-v2 transition with legacy config binding checks, archives the old
-   checkpoint and preserves queued events. It is idempotent on later Pod restarts.
-   It contacts ClickHouse for preflight only; no Pi-hole probe in the init restart loop.
-3. After the reviewed merge, reconcile ntc-bootstrap and verify the source ESO is Ready,
-   then reconcile ntc-worker. Keep the existing 1Gi PVCs and the 128Mi spool quota.
-   No namespace/route/retention changes. The worker starts with a 60s lookback,
-   one page per minute; stale coverage blocks for explicit local recovery.
-4. Prometheus scrapes the internal ClusterIP on TCP 9108; only standalone Prometheus
-   in observability has ingress. No public route. Grafana dashboard sync is separate.
+The worker uses source generation `memory-v1`, `query_store: memory`,
+60-second initial lookback and 500-row pages at a 60-second minimum poll
+interval. ESO projects a separate `collector-memory.yaml` key, mounted at
+the worker's existing config path. The original disk-generation config is
+retained for offline import only. The new state directory is
+`/state/memory-v1` on the existing RWO claim; the old `/state/outbox.sqlite3`
+and checkpoint are not migrated or reset. Init validates the configuration,
+destination TLS/auth and all writer grants without Pi-hole requests; it
+refuses to start if the old outbox contains pending events.
+
+Before merging or resuming Flux, keep the old worker scaled to zero, confirm
+no worker or import Pod is accessing the state, make an independent stopped
+state backup, check that the old outbox is empty, confirm DNS/WebUI baseline,
+and review available ClickHouse and Longhorn capacity. Query the reader view
+for the latest prior DNS event time (aggregate only); it must precede the
+new live start minus 60 seconds. Record the approved gap and cutoff locally.
+Memory/disk native IDs are not proven equivalent, so historical and live time
+ranges must not overlap. If the old outbox has pending events, stop and review
+delivery rather than resetting it.
+
+After review and merge, reconcile the Git repository and ntc-bootstrap first.
+Wait for the ExternalSecret to be Ready and confirm the new key exists
+without printing secret contents. Then resume and reconcile the worker.
 
 ```bash
-flux reconcile kustomization flux-system -n flux-system --with-source
+flux reconcile source git flux-system -n flux-system
 flux reconcile kustomization ntc-bootstrap -n flux-system
 kubectl -n network-telemetry wait --for=condition=Ready externalsecret/ntc-pihole --timeout=3m
-flux reconcile kustomization ntc-worker -n flux-system
+kubectl -n network-telemetry get secret ntc-pihole -o json |
+  jq -e '.data | has("collector-memory.yaml")' >/dev/null
+flux resume kustomization ntc-worker -n flux-system
+flux reconcile kustomization ntc-worker -n flux-system --timeout=10m
 kubectl -n network-telemetry rollout status deployment/ntc-worker --timeout=5m
 kubectl -n network-telemetry exec deployment/ntc-worker -- ntc --config /config/pihole/collector.yaml status
 ```
 
-Check Prometheus `up{job="ntc-worker"}`, collection lag, circuit, spool and collector
-errors alongside DNS latency and WebUI responsiveness. A running Pod is not proof of
-collection. If blocked, pause collection, review the gap and recover according to
-the NTC operator guide. Image-only rollback against v2 checkpoint state is unsafe;
-restore the stopped v0.1 state backup and original config if needed.
+Check Prometheus `up{job="ntc-worker"}`, accepted/delivered rates, completed scans,
+collection lag, spool, circuit and errors alongside independent DNS latency and
+WebUI probes. In Grafana Explore, query counts for the last five minutes from
+the deduplicated DNS view; validate fresh data over multiple polls. A running Pod
+is not sufficient. If the resolver becomes unstable or the worker reports a gap,
+suspend and scale to zero; preserve both state directories and investigate. Do
+not revert to online disk polling or reset memory anchors. Restart with the same
+state only when continuity is verifiable; any new generation requires reviewed
+non-overlapping coverage and state. HA is not claimed (single collector, Recreate).
+
+For subsequent image-only updates the handoff script still verifies successful
+main release evidence and preserves the replica count unless `--activate` is
+explicitly passed. Review any state/config change separately.
 
 ### Historical import (operator-only, no Pi-hole API access)
 
@@ -195,6 +217,7 @@ not a Flux resource. It has no Pi-hole app password, no live Pi-hole PVC, no Pi-
 CA mount and a separate network policy allowing only DNS and ClickHouse HTTPS.
 Provide an existing read-only, standalone consistent SQLite backup and independent
 resumable import state on suitable storage; this PR creates **no additional PVCs**.
+The example still mounts the original disk-generation config, never the memory key.
 Edit the time window, verified source generation and live cutoff, image digest,
 and PVC names before review; use a unique Job name for each bounded invocation
 with the same import-state claim. Explicitly unsuspend only when ClickHouse has

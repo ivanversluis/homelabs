@@ -26,7 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: ntc-import
-          image: ghcr.io/ivanversluis/network-telemetry-collector:v0.2.0
+          image: ghcr.io/ivanversluis/network-telemetry-collector:v0.2.2-r53177309938.1@sha256:659afcf414faaab4cba695c9675c7d2151bd6c3a54cf23b8e2ef5ea0ed5392da
           args:
             - --config
             - /config/pihole/collector.yaml

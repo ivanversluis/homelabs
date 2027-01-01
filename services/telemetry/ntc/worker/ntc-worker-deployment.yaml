@@ -4,7 +4,8 @@ metadata:
   name: ntc-worker
   namespace: network-telemetry
 spec:
-  replicas: 0
+  # Resume only after the reviewed stopped-state backup and coverage cutover.
+  replicas: 1
   strategy:
     type: Recreate
   selector:
@@ -28,7 +29,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: ntc-preflight
-          image: ghcr.io/ivanversluis/network-telemetry-collector:v0.2.0
+          image: ghcr.io/ivanversluis/network-telemetry-collector:v0.2.2-r53177309938.1@sha256:659afcf414faaab4cba695c9675c7d2151bd6c3a54cf23b8e2ef5ea0ed5392da
           command: [/bin/sh, -ec]
           args:
             - |
@@ -48,10 +49,18 @@ spec:
               except Exception:
                   raise SystemExit("ClickHouse writer grant check failed")
               PYCODE
-              # Explicit reviewed checkpoint-coverage transition. No upstream HTTP in init.
-              ntc --config /config/pihole/collector.yaml state start-live dns-01 \
-                --legacy-options-json '{"backfill":"1h","page_size":500}' \
-                --confirm-generation v1 --acknowledge-gap
+              # Never reset the old disk checkpoint or abandon pending events.
+              # Memory uses its own directory on the same retained PVC.
+              python - <<'PYCODE'
+              from pathlib import Path
+              from network_telemetry.outbox import inspect_state
+              try:
+                  old = Path("/state")
+                  if (old / "outbox.sqlite3").exists() and inspect_state(old)["queued_events"]:
+                      raise RuntimeError("legacy outbox not empty")
+              except Exception:
+                  raise SystemExit("Legacy NTC outbox must be inspected and drained before cutover")
+              PYCODE
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -89,7 +98,7 @@ spec:
               mountPath: /tmp
       containers:
         - name: ntc-worker
-          image: ghcr.io/ivanversluis/network-telemetry-collector:v0.2.0
+          image: ghcr.io/ivanversluis/network-telemetry-collector:v0.2.2-r53177309938.1@sha256:659afcf414faaab4cba695c9675c7d2151bd6c3a54cf23b8e2ef5ea0ed5392da
           args: [--config, /config/pihole/collector.yaml, run, --metrics-host, "$(NTC_METRICS_HOST)", --metrics-port, "9108"]
           ports:
             - name: metrics
@@ -142,7 +151,7 @@ spec:
           secret:
             secretName: ntc-pihole
             items:
-              - key: collector.yaml
+              - key: collector-memory.yaml
                 path: collector.yaml
               - key: pihole.pem
                 path: pihole.pem
