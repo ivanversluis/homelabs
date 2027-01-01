@@ -41,13 +41,36 @@ def inspect_manifests(root):
     return worker, example, int(matches[0])
 
 
-def validate_release(run_id, run, manifest):
+def validate_release(run_id, run, manifest, candidate=None, trees=None):
     if (str(run.get("databaseId")) != run_id or run.get("headBranch") != "main"
             or run.get("event") not in {"push", "schedule", "workflow_dispatch"}
             or run.get("conclusion") != "success"):
         raise ValueError("Run must be a successful trusted main release")
     successes = {job["name"] for job in run.get("jobs", []) if job.get("conclusion") == "success"}
-    if not REQUIRED.issubset(successes):
+    if "candidate_run" in manifest:
+        release_gates = {"Delivery policy", "J4 - Publish approved tested multi-platform image",
+                         "J5 - GitOps handoff (record only)"}
+        archs = manifest.get("architectures")
+        if archs not in (["amd64"], ["amd64", "arm64"]) or not release_gates <= successes:
+            raise ValueError("Missing selected architectures or successful promotion gates")
+        if not candidate or not trees:
+            raise ValueError("Missing trusted candidate run and Git tree proof")
+        if (str(candidate.get("databaseId")) != manifest["candidate_run"]
+                or candidate.get("headBranch") not in {"dev", "main"}
+                or candidate.get("event") not in {"push", "schedule", "workflow_dispatch"}
+                or candidate.get("conclusion") not in {"success", "failure"}
+                or candidate.get("headSha") != manifest.get("candidate_sha")
+                or not re.fullmatch(r"[0-9a-f]{40}", manifest.get("candidate_tree", ""))
+                or any(tree != manifest["candidate_tree"] for tree in trees)
+                or len(trees) != 2):
+            raise ValueError("Candidate source/run/tree not matched to reviewed main")
+        candidate_gates = {"J1 - Quality, tests and security",
+                           *(f"J2/J3 - Verified candidate ({arch})" for arch in archs)}
+        candidate_successes = {job["name"] for job in candidate.get("jobs", [])
+                               if job.get("conclusion") == "success"}
+        if not candidate_gates <= candidate_successes:
+            raise ValueError("Candidate quality, scan or integration gates missing")
+    elif not REQUIRED.issubset(successes):
         raise ValueError("Run is missing successful security, integration or publication gates")
     sha = run.get("headSha", "")
     version = manifest.get("version", "")
@@ -65,14 +88,31 @@ def validate_release(run_id, run, manifest):
     return reference
 
 
-def retrieve(run_id):
+def read_run(run_id):
+    if not re.fullmatch(r"[1-9]\d*", run_id):
+        raise ValueError("Expected numeric workflow run ID")
     args = ["gh", "run", "view", run_id, "--repo", REPO, "--json",
             "databaseId,event,headBranch,headSha,conclusion,jobs"]
-    run = json.loads(subprocess.run(args, check=True, capture_output=True, text=True).stdout)
+    return json.loads(subprocess.run(args, check=True, capture_output=True, text=True).stdout)
+
+
+def commit_tree(sha):
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise ValueError("Expected a complete source commit SHA")
+    args = ["gh", "api", f"repos/{REPO}/git/commits/{sha}", "--jq", ".tree.sha"]
+    return subprocess.run(args, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def retrieve(run_id):
+    run = read_run(run_id)
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["gh", "run", "download", run_id, "--repo", REPO,
                         "--name", "ntc-release-evidence", "--dir", tmp], check=True)
         manifest = json.loads((Path(tmp) / "manifest.json").read_text())
+    if "candidate_run" in manifest:
+        candidate = read_run(manifest["candidate_run"])
+        trees = [commit_tree(run["headSha"]), commit_tree(candidate["headSha"])]
+        return validate_release(run_id, run, manifest, candidate, trees)
     return validate_release(run_id, run, manifest)
 
 
