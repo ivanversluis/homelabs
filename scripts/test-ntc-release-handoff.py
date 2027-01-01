@@ -43,6 +43,25 @@ class HandoffTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             handoff.validate_release("42", self.run_data, self.manifest)
 
+    def test_lean_amd64_promotion(self):
+        tree = "c" * 40
+        self.manifest.update(candidate_run="41", candidate_sha="d" * 40,
+                             candidate_tree=tree, architectures=["amd64"])
+        self.run_data["jobs"] = [{"name": n, "conclusion": "success"} for n in (
+            "Delivery policy", "J4 - Publish approved tested multi-platform image",
+            "J5 - GitOps handoff (record only)")]
+        candidate = {"databaseId": 41, "headBranch": "dev", "event": "push",
+                     "headSha": "d" * 40, "conclusion": "success",
+                     "jobs": [{"name": n, "conclusion": "success"} for n in (
+                         "J1 - Quality, tests and security", "J2/J3 - Verified candidate (amd64)")]}
+        self.assertEqual(handoff.validate_release("42", self.run_data, self.manifest,
+                                                  candidate, [tree, tree]), self.ref)
+        with self.assertRaises(ValueError):
+            handoff.validate_release("42", self.run_data, self.manifest, candidate, [tree, "e" * 40])
+        self.manifest["architectures"] = ["amd64", "arm64"]
+        with self.assertRaises(ValueError):
+            handoff.validate_release("42", self.run_data, self.manifest, candidate, [tree, tree])
+
     def test_pin_and_activate(self):
         # Make this fixture independent of later approved version changes.
         worker, example, _ = handoff.inspect_manifests(self.root)
