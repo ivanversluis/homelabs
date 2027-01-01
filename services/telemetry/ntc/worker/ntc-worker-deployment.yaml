@@ -4,7 +4,7 @@ metadata:
   name: ntc-worker
   namespace: network-telemetry
 spec:
-  replicas: 1
+  replicas: 0
   strategy:
     type: Recreate
   selector:
