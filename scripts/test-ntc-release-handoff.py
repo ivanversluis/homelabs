@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Synthetic release-handoff regression checks; no registry, GitHub or cluster calls."""
+import importlib.util
+import tempfile
+from pathlib import Path
+import unittest
+
+spec = importlib.util.spec_from_file_location("handoff", Path(__file__).with_name("ntc-release-handoff.py"))
+handoff = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(handoff)
+
+
+class HandoffTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        for path in (handoff.WORKER, handoff.IMPORT):
+            target = self.root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text((handoff.ROOT / path).read_text())
+        self.run_data = {"databaseId": 42, "headBranch": "main", "event": "push",
+                    "conclusion": "success", "headSha": "a" * 40,
+                    "jobs": [{"name": n, "conclusion": "success"} for n in handoff.REQUIRED]}
+        self.digest = "sha256:" + "b" * 64
+        self.ref = handoff.IMAGE + ":v0.2.0-r42.1@" + self.digest
+        self.manifest = {"source": "a" * 40, "version": "0.2.0", "workflow_run": "42",
+                         "run_attempt": "1", "tag": "v0.2.0-r42.1",
+                         "image": handoff.IMAGE + "@" + self.digest, "reference": self.ref}
+
+    def test_validate_evidence(self):
+        self.assertEqual(handoff.validate_release("42", self.run_data, self.manifest), self.ref)
+        self.run_data["jobs"].pop()
+        with self.assertRaises(ValueError):
+            handoff.validate_release("42", self.run_data, self.manifest)
+
+    def test_mismatch_and_untrusted_branch(self):
+        self.manifest["source"] = "0" * 40
+        with self.assertRaises(ValueError):
+            handoff.validate_release("42", self.run_data, self.manifest)
+        self.manifest["source"] = "a" * 40
+        self.run_data["headBranch"] = "dev"
+        with self.assertRaises(ValueError):
+            handoff.validate_release("42", self.run_data, self.manifest)
+
+    def test_pin_and_activate(self):
+        # Make this fixture independent of later approved version changes.
+        worker, example, _ = handoff.inspect_manifests(self.root)
+        (self.root / handoff.WORKER).write_text(handoff.REPLICAS.sub(
+            "  replicas: 0", handoff.IMAGE_LINE.sub(lambda m: m[1] + handoff.PENDING, worker)))
+        (self.root / handoff.IMPORT).write_text(
+            handoff.IMAGE_LINE.sub(lambda m: m[1] + handoff.PENDING, example))
+        handoff.apply(self.root, self.ref)
+        self.assertEqual(handoff.inspect_manifests(self.root)[2], 0)
+        handoff.apply(self.root, self.ref, activate=True)
+        worker, example, replicas = handoff.inspect_manifests(self.root)
+        self.assertEqual(replicas, 1)
+        self.assertEqual(worker.count(self.ref), 2)
+        self.assertEqual(example.count(self.ref), 1)
+        (self.root / handoff.WORKER).write_text(worker.replace(self.ref, handoff.PENDING))
+        with self.assertRaises(ValueError):
+            handoff.inspect_manifests(self.root)
+
+
+if __name__ == "__main__":
+    unittest.main()
