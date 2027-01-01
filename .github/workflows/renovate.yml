@@ -3,6 +3,10 @@ name: Renovate
 on:
   workflow_dispatch:
     inputs:
+      dry_run:
+        description: "Read-only full Renovate dry run"
+        type: boolean
+        default: false
       log_level:
         description: "Renovate log level"
         required: false
@@ -26,11 +30,25 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Renovate
+        if: ${{ !inputs.dry_run }}
         uses: renovatebot/github-action@ebcbb513d07ead4d9c0c2139064301db05e84a3e # v46.3.15
         with:
           configurationFile: renovate.json
           token: ${{ secrets.RENOVATE_TOKEN }}
         env:
+          LOG_LEVEL: ${{ inputs.log_level || 'info' }}
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          RENOVATE_REQUIRE_CONFIG: optional
+          RENOVATE_ONBOARDING: "false"
+
+      - name: Renovate dry run
+        if: ${{ inputs.dry_run }}
+        uses: renovatebot/github-action@ebcbb513d07ead4d9c0c2139064301db05e84a3e # v46.3.15
+        with:
+          configurationFile: renovate.json
+          token: ${{ secrets.RENOVATE_TOKEN }}
+        env:
+          RENOVATE_DRY_RUN: full
           LOG_LEVEL: ${{ inputs.log_level || 'info' }}
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           RENOVATE_REQUIRE_CONFIG: optional
