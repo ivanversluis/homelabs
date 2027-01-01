@@ -1,0 +1,39 @@
+# Disposable MicroK8s only. Not a production HelmRelease.
+# Assumes default 10.1.0.0/16 Pod CIDR, existing kube-proxy and no active Calico pods.
+kubeProxyReplacement: false
+routingMode: tunnel
+tunnelProtocol: vxlan
+bpf:
+  hostLegacyRouting: true
+ipv4:
+  enabled: true
+ipv6:
+  enabled: false
+ipam:
+  mode: cluster-pool
+  operator:
+    clusterPoolIPv4PodCIDRList:
+      - 10.1.0.0/16
+    clusterPoolIPv4MaskSize: 24
+cni:
+  install: true
+  exclusive: true
+  customConf: false
+  confPath: /var/snap/microk8s/current/args/cni-network
+  binPath: /var/snap/microk8s/current/opt/cni/bin
+daemon:
+  runPath: /var/snap/microk8s/current/var/run/cilium
+operator:
+  replicas: 1
+policyEnforcementMode: default
+l7Proxy: true
+envoy:
+  enabled: true
+hubble:
+  enabled: true
+  relay:
+    enabled: true
+  ui:
+    enabled: false
+prometheus:
+  enabled: true
