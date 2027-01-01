@@ -155,7 +155,7 @@ credentials; registry pull secrets rotate via ESO.
 **The worker is deliberately scaled to zero pending the approved v0.2 release.**
 Do not resume live collection until J1–J5 have passed and all three image references
 (worker init, worker and operator-only import example) use the same immutable
-build tag and multi-architecture digest. The GitOps validation rejects an
+build tag and manifest digest (AMD64 mandatory, ARM64 optional). The GitOps validation rejects an
 active worker with an unpinned reference. No placeholder digest is accepted.
 
 After the NTC J4 environment approval and successful J5, use the existing
@@ -170,7 +170,8 @@ python3 scripts/ntc-release-handoff.py --check
 git diff -- services/telemetry/ntc
 ```
 
-The helper verifies the trusted main run, every gate and the J4 release artifact,
+The helper verifies the trusted main release, original verified candidate run,
+exact Git tree, every selected architecture gate and the J4 release artifact,
 then updates all three image refs. Commit and push only to a reviewed PR branch.
 For later OS-only rebuilds, use the same command without `--activate` to preserve
 the current replica count. Never move a stable image tag or automatically deploy
