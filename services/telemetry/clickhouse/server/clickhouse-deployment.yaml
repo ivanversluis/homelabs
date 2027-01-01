@@ -28,7 +28,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: clickhouse
-          image: clickhouse/clickhouse-server:26.8.62.8@sha256:a46f4e09a58c9866282219cda2db66b1483c7c4c053173b9662c030cc3458357
+          image: clickhouse/clickhouse-server:26.12.14.7@sha256:a26299cbd773b278125b46f692609c7472f1f49cb4713d4b6a2e649b9f0a66fa
           # Bypass Docker entrypoint's root/chown and user bootstrap; ESO owns users.
           command: [clickhouse-server]
           args: [--config-file=/etc/clickhouse-server/config.xml]
