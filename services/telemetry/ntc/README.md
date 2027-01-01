@@ -158,7 +158,7 @@ Do not resume live collection until J1–J5 have passed and all three image refe
 build tag and manifest digest (AMD64 mandatory, ARM64 optional). The GitOps validation rejects an
 active worker with an unpinned reference. No placeholder digest is accepted.
 
-After the NTC J4 environment approval and successful J5, use the existing
+After a reviewed NTC main merge publishes the verified image and J5 succeeds, use the existing
 authenticated GitHub CLI to retrieve release evidence from the NTC repository
 and prepare this branch (no cross-repository token or direct cluster changes):
 
@@ -170,12 +170,14 @@ python3 scripts/ntc-release-handoff.py --check
 git diff -- services/telemetry/ntc
 ```
 
-The helper verifies the trusted main release, original verified candidate run,
-exact Git tree, every selected architecture gate and the J4 release artifact,
+The helper verifies the trusted main release, exact Git tree, every selected
+architecture gate and J4 release evidence. Same-runner releases use the successful
+combined J2/J3/J4 job and selected architecture step evidence; legacy approved runs
+retain their candidate-run validation. The helper
 then updates all three image refs. Commit and push only to a reviewed PR branch.
-For later OS-only rebuilds, use the same command without `--activate` to preserve
-the current replica count. Never move a stable image tag or automatically deploy
-a scheduled rebuild. GitOps remains the approval boundary for each deployment.
+For a later reviewed release, use the same command without `--activate` to preserve
+the current replica count. Never deploy the moving latest tag or automatically deploy
+a scheduled validation run. GitOps remains the approval boundary for each deployment.
 
 The v0.1 migration Job remains unchanged: no new ClickHouse DDL is needed.
 

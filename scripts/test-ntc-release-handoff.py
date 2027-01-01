@@ -62,6 +62,32 @@ class HandoffTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             handoff.validate_release("42", self.run_data, self.manifest, candidate, [tree, tree])
 
+    def test_same_runner_merge_release_and_architecture_gate(self):
+        tree = "c" * 40
+        self.manifest.update(delivery="same-runner-reviewed-merge", candidate_run="42",
+                             candidate_sha=self.manifest["source"], candidate_tree=tree, architectures=["amd64"])
+        self.run_data["jobs"] = [{"name": n, "conclusion": "success"} for n in (
+            "Delivery policy", "J1 - Quality, tests and security",
+            "J2/J3/J4 - Verify and publish on main", "J5 - GitOps handoff (record only)")]
+        job = self.run_data["jobs"][2]
+        job["steps"] = [{"name": n, "conclusion": "success"} for n in (
+            "Verify AMD64", "Verify reviewed merge before release build",
+            "Publish exact verified local images and latest")]
+        self.assertEqual(handoff.validate_release("42", self.run_data, self.manifest,
+                                                  trees=[tree, tree]), self.ref)
+        self.manifest["architectures"] = ["amd64", "arm64"]
+        with self.assertRaises(ValueError):
+            handoff.validate_release("42", self.run_data, self.manifest, trees=[tree, tree])
+        job["steps"].append({"name": "Verify optional ARM64", "conclusion": "success"})
+        self.assertEqual(handoff.validate_release("42", self.run_data, self.manifest,
+                                                  trees=[tree, tree]), self.ref)
+        self.run_data["event"] = "schedule"
+        with self.assertRaises(ValueError):
+            handoff.validate_release("42", self.run_data, self.manifest, trees=[tree, tree])
+        self.run_data["event"] = "push"
+        with self.assertRaises(ValueError):
+            handoff.validate_release("42", self.run_data, self.manifest, trees=[tree, "e" * 40])
+
     def test_pin_and_activate(self):
         # Make this fixture independent of later approved version changes.
         worker, example, _ = handoff.inspect_manifests(self.root)

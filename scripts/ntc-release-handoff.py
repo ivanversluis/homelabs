@@ -47,7 +47,25 @@ def validate_release(run_id, run, manifest, candidate=None, trees=None):
             or run.get("conclusion") != "success"):
         raise ValueError("Run must be a successful trusted main release")
     successes = {job["name"] for job in run.get("jobs", []) if job.get("conclusion") == "success"}
-    if "candidate_run" in manifest:
+    if manifest.get("delivery") == "same-runner-reviewed-merge":
+        release_gates = {"Delivery policy", "J1 - Quality, tests and security",
+                         "J2/J3/J4 - Verify and publish on main", "J5 - GitOps handoff (record only)"}
+        archs = manifest.get("architectures")
+        if (run.get("event") != "push" or archs not in (["amd64"], ["amd64", "arm64"])
+                or not release_gates <= successes or manifest.get("candidate_run") != run_id
+                or manifest.get("candidate_sha") != run.get("headSha")
+                or not re.fullmatch(r"[0-9a-f]{40}", manifest.get("candidate_tree", ""))
+                or trees != [manifest["candidate_tree"], manifest["candidate_tree"]]):
+            raise ValueError("Same-runner main release gates or source tree not matched")
+        release_job = next(job for job in run["jobs"] if job["name"] == "J2/J3/J4 - Verify and publish on main")
+        step_names = {step["name"] for step in release_job.get("steps", []) if step.get("conclusion") == "success"}
+        required_steps = {"Verify AMD64", "Verify reviewed merge before release build",
+                          "Publish exact verified local images and latest"}
+        if "arm64" in archs:
+            required_steps.add("Verify optional ARM64")
+        if not required_steps <= step_names:
+            raise ValueError("Selected architecture verification or publication step missing")
+    elif "candidate_run" in manifest:
         release_gates = {"Delivery policy", "J4 - Publish approved tested multi-platform image",
                          "J5 - GitOps handoff (record only)"}
         archs = manifest.get("architectures")
@@ -109,6 +127,9 @@ def retrieve(run_id):
         subprocess.run(["gh", "run", "download", run_id, "--repo", REPO,
                         "--name", "ntc-release-evidence", "--dir", tmp], check=True)
         manifest = json.loads((Path(tmp) / "manifest.json").read_text())
+    if manifest.get("delivery") == "same-runner-reviewed-merge":
+        tree = commit_tree(run["headSha"])
+        return validate_release(run_id, run, manifest, trees=[tree, tree])
     if "candidate_run" in manifest:
         candidate = read_run(manifest["candidate_run"])
         trees = [commit_tree(run["headSha"]), commit_tree(candidate["headSha"])]
