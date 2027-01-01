@@ -4,7 +4,8 @@ metadata:
   name: ntc-worker
   namespace: network-telemetry
 spec:
-  replicas: 1
+  # Keep stopped until the approved J5 digest handoff and state backup.
+  replicas: 0
   strategy:
     type: Recreate
   selector:
