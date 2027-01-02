@@ -389,6 +389,16 @@ test_ns() {
       test_dns "$ns"
       test_cross_ns_deny "$ns"
       test_internet "$ns" 443 tcp deny
+      # Alloy uses the same restricted API path as Promtail and writes only to Loki.
+      test_conn "$ns" "Alloy API discovery" "allow" \
+        --labels "app.kubernetes.io/name=alloy" \
+        nc -z -w "$TIMEOUT_ALLOW" "$API_CLUSTERIP" 443
+      test_conn "$ns" "Alloy Loki write" "allow" \
+        --labels "app.kubernetes.io/name=alloy" \
+        nc -z -w "$TIMEOUT_ALLOW" loki.observability.svc.cluster.local 3100
+      test_conn "$ns" "Alloy direct internet denied" "deny" \
+        --labels "app.kubernetes.io/name=alloy" \
+        nc -z -w "$TIMEOUT_DENY" 1.1.1.1 443
       # Prometheus can scrape firewall-manager webui (fix: webui added to allow-observability-scrape)
       test_conn "$ns" "Prometheus scrape fm-webui staging :80" "allow" \
         --labels "app.kubernetes.io/name=prometheus" \

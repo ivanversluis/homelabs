@@ -17,6 +17,10 @@ resources:
   - promtail/configmap.yaml
   - promtail/daemonset.yaml
   - promtail/rbac.yaml
+  # Alloy (staged node-local migration)
+  - alloy/alloy-daemonset.yaml
+  - alloy/alloy-rbac.yaml
+  - alloy/alloy-netpol.yaml
   # Grafana
   - grafana/configmap.yaml
   - grafana/datasources-configmap.yaml
@@ -65,3 +69,10 @@ configMapGenerator:
       labels:
         app.kubernetes.io/name: prometheus
         app.kubernetes.io/component: alerts
+  - name: alloy-config
+    files:
+      - config.alloy=alloy/config.alloy
+    options:
+      labels:
+        app.kubernetes.io/name: alloy
+        app.kubernetes.io/component: log-collector

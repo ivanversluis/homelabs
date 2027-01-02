@@ -19,6 +19,14 @@ spec:
         checksum/config: "promtail-config-node-local-v2"
     spec:
       serviceAccountName: promtail
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: homelab.io/log-collector
+                    operator: NotIn
+                    values: [alloy]
       tolerations:
         - key: node-role.kubernetes.io/master
           operator: Exists
