@@ -1,0 +1,38 @@
+# Manual rehearsal only; not included in production Flux reconciliation.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: vault-rehearsal-acme
+  namespace: vault-tls-rehearsal
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: "${ACME_EMAIL}"
+    privateKeySecretRef:
+      name: vault-rehearsal-acme-account
+    solvers:
+      - dns01:
+          cloudflare:
+            apiTokenSecretRef:
+              name: vault-rehearsal-cloudflare
+              key: api-token
+        selector:
+          dnsZones:
+            - "${DOMAIN}"
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: vault-rehearsal-tls
+  namespace: vault-tls-rehearsal
+spec:
+  secretName: vault-rehearsal-tls
+  issuerRef:
+    name: vault-rehearsal-acme
+    kind: Issuer
+  dnsNames:
+    - "vault-rehearsal.${DOMAIN}"
+  privateKey:
+    algorithm: RSA
+    size: 2048
+    rotationPolicy: Always
